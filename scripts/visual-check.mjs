@@ -332,8 +332,8 @@ try {
     await incomeDetail.getByRole('button',{name:'Închide',exact:true}).click();
     await incomeDetail.waitFor({state:'hidden'});
     await page.getByRole('searchbox',{name:'Caută venituri',exact:true}).fill('Venit manual '+label);
+    await page.waitForFunction(()=>document.querySelectorAll('.income-table tbody tr').length===1);
     await page.getByRole('button',{name:'Venit manual '+label,exact:true}).waitFor();
-    if(await page.locator('.income-table tbody tr').count()!==1)throw new Error('Income search filter did not reduce records');
     await page.getByRole('button',{name:'Resetează',exact:true}).click();
 
     if(label==='desktop'){
@@ -378,10 +378,11 @@ try {
       }
       if(key==='departments'){
         await page.getByLabel('Grupare raport',{exact:true}).selectOption('center');
-        await page.locator('.report-table th').filter({hasText:'Centru de cost'}).waitFor({state:'attached'});
+        await page.locator('.report-table th').filter({hasText:'Centru de cost'}).first().waitFor({state:'attached'});
       }
       if(key==='suppliers'){
         await page.getByLabel('Furnizor raport',{exact:true}).selectOption({label:'Servicii Sediu (DEMO)'});
+        await page.waitForFunction(()=>document.querySelector('.report-table-card tbody')?.querySelectorAll('tr').length===1);
         await page.locator('.report-table-card').first().getByText('Servicii Sediu (DEMO)',{exact:true}).waitFor();
         await page.getByRole('heading',{name:'Documente și alocări',exact:true}).waitFor();
         if(label==='desktop'){

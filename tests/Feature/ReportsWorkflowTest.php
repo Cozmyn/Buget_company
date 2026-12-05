@@ -109,6 +109,11 @@ final class ReportsWorkflowTest extends TestCase
         }finally{@unlink($file);}
         $pdf=$this->get($url('pdf','variance'))->assertOk()->assertHeader('Content-Type','application/pdf')->getContent();
         $this->assertStringStartsWith('%PDF-',$pdf);
+        foreach(array_keys(ReportSelection::REPORTS) as $report){
+            $this->get($url('xlsx',$report))->assertOk()->assertHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            $this->assertStringStartsWith('%PDF-',$this->get($url('pdf',$report))->assertOk()->getContent());
+        }
+        $this->get(route('reports.export',['format'=>'xlsx','report'=>'monthly','year'=>2026,'month'=>13]))->assertStatus(422);
         foreach(ExportDataset::REGISTERS as $type){
             $dataset=app(ExportDataset::class)->build($type,new Period(2026),[]);
             $this->assertNotEmpty($dataset['sections'][0]['rows'],$type);
