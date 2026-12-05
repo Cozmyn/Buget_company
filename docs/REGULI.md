@@ -55,3 +55,11 @@ Acest fișier este contractul permanent de implementare. Specificațiile origina
 - Luna închisă protejează planul; realizatul rămâne permis cu avertisment vizibil pentru fiecare perioadă afectată. Nu se introduc aprobări.
 
 - Schimbarea bazei TVA invalidează reviziile bugetare vechi. Draftul eliminat fizic păstrează un audit ancorat în ID-ul documentului, fără căi private.
+
+
+## Contract Venituri — etapa 5
+- IncomeWriter este calea comună de scriere: autorizare, tranzacție, lock companie, dimensiuni active, număr de factură unic pe companie, TVA <= brut. Factura de vânzare este înregistrare statistică, nu document fiscal emis de aplicație. Veniturile sunt în RON.
+- IncomeRecognition determină data/perioada și statusurile realizate; IncomeStatistics este sursa comună pentru plan, totaluri lunare, categorii, dashboard și viitoarele rapoarte. Nu introduce year/month în incomes. Baza StatisticalBasis este obligatorie; documentele neîncasate pot apărea în registru la data documentului dar nu în realizat dacă regula este received_date.
+- Recurența generează explicit drafturi unice (companie, sursă, lună), fără numere inventate, fișiere copiate, încasări sau valori realizate automat. Câmpul recurrence_month este cheie de idempotency, nu perioadă statistică. Stornările nu sunt recurente. Nu există worker obligatoriu.
+- Corecțiile veniturilor: original normal, aceleași dimensiuni/client/tip, limite cumulate brut/net/TVA. Drafturile editabile și șterse fizic cu audit; finalizatele se corectează prin storno/anulare, data încasării se modifică separat cu audit. Atașamentele respectă PrivateDocuments și OrphanDocuments.
+- Panoul general primește KPI reale pentru venituri și profit simplu; restul dashboard-ului și exporturile sunt etapa 6. Nicio secțiune principală suplimentară.

@@ -26,3 +26,5 @@ Reguli permanente: [docs/REGULI.md](docs/REGULI.md).
 [Documentația etapei 3](docs/etapa-3.md).
 
 [Documentația etapei 4](docs/etapa-4.md).
+
+[Documentația etapei 5 — Venituri](docs/etapa-5.md).

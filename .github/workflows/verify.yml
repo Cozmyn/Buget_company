@@ -79,6 +79,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage4-screenshots
+          name: stage5-screenshots
           path: artifacts/screenshots/
           if-no-files-found: warn
