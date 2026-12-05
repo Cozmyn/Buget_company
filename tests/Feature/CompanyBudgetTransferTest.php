@@ -75,4 +75,14 @@ final class CompanyBudgetTransferTest extends TestCase
         $this->assertStringStartsWith("\xEF\xBB\xBF".implode(';',CompanyBudgetTransfer::HEADER),$template);
         $this->assertStringContainsString('12,34',$template);
     }
+    public function test_livewire_company_preview_requires_confirmation_then_applies_both_kinds(): void {
+        $this->withoutVite();$this->admin();$a=$this->dims('A','expense');$b=$this->dims('B','income');
+        $year=now()->year;
+        $this->line($a,$year-1,2,10000);$this->line($b,$year-1,2,20000);
+        $ui=\Livewire\Livewire::test(\App\Livewire\Pages\BudgetGrid::class)->call('openTransfer')->call('applyTransfer')->assertHasErrors(['budget']);
+        $ui->call('previewTransfer')->assertHasNoErrors()->assertSee('Previzualizare, fără salvare')->assertSet('transferPreview.cells',2);
+        $this->assertFalse(BudgetYear::where('year',$year)->exists());
+        $ui->call('applyTransfer')->assertHasNoErrors()->assertSet('transferOpen',false);
+        $this->assertSame(30000,(int)BudgetLine::where('budget_year_id',BudgetYear::where('year',$year)->value('id'))->sum('amount_minor'));
+    }
 }

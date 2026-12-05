@@ -27,7 +27,8 @@
         </div>
         @if($hasChartData)
             <div class="chart-legend">@foreach($chart['series'] as $index=>$series)<span><i style="background:{{ $chart['colors'][$index] }}"></i>{{ $series['name'] }}</span>@endforeach</div>
-            <x-report-chart :chart="$chart" label="Buget, realizat și profit cumulat lunar" class-name="expense-chart" :height="355"/>
+            <p class="dashboard-scroll-hint">Glisează graficul pentru toate cele 12 luni.</p>
+            <x-report-chart :chart="$chart" label="Buget, realizat și profit cumulat lunar" class-name="expense-chart dashboard-scroll-plot" :height="355"/>
         @else
             <div class="empty-state"><x-icon name="chart-no-axes-combined"/><h3>Nu ai buget setat.</h3><p>Planul și realizatul vor fi disponibile după configurarea bugetului.</p><a class="primary-button" href="{{ route('workspace.buget') }}" wire:navigate>Deschide bugetul</a></div>
         @endif

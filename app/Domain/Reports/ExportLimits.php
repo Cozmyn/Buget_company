@@ -19,8 +19,8 @@ final class ExportLimits
         // Reserve headroom for Laravel, DB models, rendering, and other request allocations.
         $scale=$mb<128?0.25:($mb<256?0.5:1);
         if($seconds>0&&$seconds<25)$scale*=0.5;
-        $maximum=match($format){'xlsx'=>1000,'pdf'=>250,'csv'=>3000,default=>throw new \InvalidArgumentException('Format invalid.')};
-        $cells=match($format){'xlsx'=>16000,'pdf'=>4000,'csv'=>48000};
+        $maximum=match($format){'xlsx'=>1000,'pdf'=>120,'csv'=>3000,default=>throw new \InvalidArgumentException('Format invalid.')};
+        $cells=match($format){'xlsx'=>16000,'pdf'=>1920,'csv'=>48000};
         $rows=(int)floor(min($maximum,max(0,(int)config('exports.rows.'.$format,$maximum)))*$scale);
         if($format!=='csv'&&$mb<96)$rows=0;
         if($mb<64)$rows=0;

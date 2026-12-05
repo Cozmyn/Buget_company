@@ -153,7 +153,7 @@ final class ReportsWorkflowTest extends TestCase
     public function test_export_limits_csv_and_rate_limit_are_enforced(): void {
         $this->fixture();$limits=app(\App\Domain\Reports\ExportLimits::class);
         $this->assertSame(500,$limits->limits('xlsx','128M',30)['rows']);
-        $this->assertSame(125,$limits->limits('pdf','128M',30)['rows']);
+        $this->assertSame(60,$limits->limits('pdf','128M',30)['rows']);
         $this->assertSame(1500,$limits->limits('csv','128M',30)['rows']);
         $this->assertSame(250,$limits->limits('xlsx','128M',20)['rows']);
         $this->assertSame(0,$limits->limits('pdf','64M',30)['rows']);

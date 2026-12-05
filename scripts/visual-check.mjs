@@ -34,6 +34,11 @@ try {
     await page.locator('.dashboard-main-chart .chart-legend').getByText('Profit cumulat',{exact:true}).waitFor();
     await page.locator('.dashboard-main-chart .apexcharts-canvas').waitFor({state:'visible'});
     await page.screenshot({path:'artifacts/screenshots/'+label+'-dashboard-both.png',fullPage:true});
+    if(label==='mobile'){
+      const plot=page.locator('.dashboard-scroll-plot');
+      if(!await plot.evaluate(el=>el.scrollWidth>el.clientWidth))throw new Error('Monthly chart should have a readable scrollable width');
+      if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1))throw new Error('Dashboard page overflow');
+    }
     const selector=page.getByRole('combobox',{name:'Lună',exact:true});
     await selector.selectOption('3');
     await page.locator('.dashboard-main-chart .apexcharts-canvas').waitFor({state:'visible'});
@@ -72,6 +77,13 @@ try {
     await page.getByRole('heading',{name:'Utilizatori',exact:true}).waitFor();
     await page.screenshot({path:'artifacts/screenshots/'+label+'-settings.png',fullPage:true});
     if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)) throw new Error('Overflow settings: '+label);
+    await page.goto(base+'/buget');
+    await page.getByRole('button',{name:'Operațiuni companie',exact:true}).click();
+    const transfer=page.getByRole('dialog',{name:'Operațiuni buget companie'});
+    await transfer.getByRole('button',{name:'Previzualizează',exact:true}).click();
+    await transfer.getByText('Previzualizare, fără salvare',{exact:true}).waitFor();
+    await page.screenshot({path:'artifacts/screenshots/'+label+'-budget-company-preview.png',fullPage:false});
+    await transfer.getByRole('button',{name:'Închide',exact:true}).click();
     if(errors.length) throw new Error(errors.join('\n'));
     // Stage 3 — exercise real spreadsheet editing and inspect responsive views.
     await page.goto(base+'/buget');
@@ -393,13 +405,19 @@ try {
         await page.getByLabel('Grupare raport',{exact:true}).selectOption('center');
         await page.locator('.report-table th').filter({hasText:'Centru de cost'}).first().waitFor({state:'attached'});
       }
+      if(key==='variance'){
+        await page.getByLabel('Tip buget',{exact:true}).selectOption('income');
+        await page.locator('.report-chart-card .chart-heading p').filter({hasText:'Venituri'}).waitFor();
+        await page.locator('.report-chart-card .apexcharts-canvas').waitFor({state:'visible'});
+        await page.screenshot({path:'artifacts/screenshots/'+label+'-report-income-variance.png',fullPage:false});
+      }
       if(key==='suppliers'){
         await page.getByLabel('Furnizor raport',{exact:true}).selectOption({label:'Servicii Sediu (DEMO)'});
         await page.waitForFunction(()=>document.querySelector('.report-table-card tbody')?.querySelectorAll('tr').length===1);
         await page.locator('.report-table-card').first().getByText('Servicii Sediu (DEMO)',{exact:true}).waitFor();
         await page.getByRole('heading',{name:'Documente și alocări',exact:true}).waitFor();
         if(label==='desktop'){
-          for(const [format,button,magic] of [['xlsx','Export Excel','PK'],['pdf','Export PDF','%PDF-']]){
+          for(const [format,button,magic] of [['xlsx','Export Excel','PK'],['pdf','Export PDF','%PDF-'],['csv','Export CSV','\uFEFF']]){
             const pending=page.waitForEvent('download');
             await page.getByRole('link',{name:button,exact:true}).click();
             const file=await pending;
