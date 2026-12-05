@@ -81,6 +81,38 @@ final class ReportExporter
             return $bytes;
         }finally{$book->disconnectWorksheets();@unlink($path);}
     }
+    /** RFC-style quoted semicolon CSV, UTF-8 BOM, exact decimal amounts.
+     * Text from users is neutralized against spreadsheet formula injection.
+     */
+    public function csv(array $data): string {
+        $out=fopen('php://temp/maxmemory:1048576','w+b');
+        if(!$out)throw new \RuntimeException('Nu se poate crea exportul CSV.');
+        $safe=static fn($value)=>preg_match('/\A[\p{Z}\x00-\x20]*[=+\-@]|\A[\t\r\n]/u',(string)$value)?"'".(string)$value:(string)$value;
+        try{
+            fwrite($out,"\xEF\xBB\xBF");
+            foreach([$data['company'],$data['title'],$data['context'],$data['note']] as $line)fputcsv($out,[$safe($line)],';','"','');
+            foreach($data['sections'] as $section){
+                fputcsv($out,[],';','"','');fputcsv($out,[$safe($section['title'])],';','"','');
+                fputcsv($out,array_column($section['columns'],'label'),';','"','');
+                $write=function(array $row)use($section,$out,$safe){
+                    $values=[];foreach($section['columns'] as $i=>$col){
+                        $v=$row[$i]??null;
+                        $values[]=$v===null?'':match($col['type']){
+                            'money','minor'=>str_replace('.','',self::display($v,$col['type'])),
+                            'percent'=>self::display($v,'percent'),
+                            default=>$safe($v),
+                        };
+                    }fputcsv($out,$values,';','"','');
+                };
+                foreach($section['rows'] as $row)$write($row);
+                if($section['total']!==null)$write($section['total']);
+            }
+            rewind($out);$bytes=stream_get_contents($out);
+            if($bytes===false)throw new \RuntimeException('Export CSV nereușit.');
+            return $bytes;
+        }finally{fclose($out);}
+    }
+
     public function pdf(array $data): string {
         $options=new Options();$options->setDefaultFont('DejaVu Sans');$options->setTempDir(storage_path('framework/cache'));$options->setFontCache(storage_path('framework/cache'));$options->setIsRemoteEnabled(false);$options->setIsPhpEnabled(false);$options->setIsJavascriptEnabled(false);
         $pdf=new Dompdf($options);$pdf->loadHtml(view('reports.export-pdf',['data'=>$data])->render(),'UTF-8');

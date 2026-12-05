@@ -13,12 +13,13 @@ use Illuminate\Validation\ValidationException;
 final class ExportDataset
 {
     // Reject oversized selections explicitly; never truncate an export silently.
-    public const MAX_ROWS=10000;
+    public const MAX_ROWS=3000;
+    private int $rowLimit=self::MAX_ROWS;
     public const REGISTERS=['budget','income-register','expense-register','invoice-register'];
     private function columns(array $cols): array {return array_map(fn($label,$type)=>['label'=>$label,'type'=>$type],array_keys($cols),array_values($cols));}
     private function limited($query) {
-        $rows=(clone $query)->limit(self::MAX_ROWS+1)->get();
-        if($rows->count()>self::MAX_ROWS)throw ValidationException::withMessages(['export'=>'Selecția depășește 10.000 poziții. Restrânge perioada sau filtrele și încearcă din nou.']);
+        $rows=(clone $query)->limit($this->rowLimit+1)->get();
+        if($rows->count()>$this->rowLimit)throw ValidationException::withMessages(['export'=>'Selecția depășește limita exportului. Restrânge perioada sau filtrele ori folosește CSV.']);
         return $rows;
     }
     private function id(?string $value,string $model): ?int {
@@ -59,11 +60,12 @@ final class ExportDataset
         if(!empty($filters['recurring']))$context[]='Recurente lunar';
         return implode(' · ',$context).' · '.app(StatisticalBasis::class)->label();
     }
-    public function build(string $report,Period $period,array $filters,string $sort='date',string $direction='desc'): array {
+    public function build(string $report,Period $period,array $filters,string $sort='date',string $direction='desc',?int $rowLimit=null): array {
+        $this->rowLimit=min(self::MAX_ROWS,max(1,$rowLimit??self::MAX_ROWS));
         $company=Company::findOrFail(app(CompanyContext::class)->requireId());
         if(isset(ReportSelection::REPORTS[$report])){
             $s=ReportSelection::from($report,$period,$filters);$engine=app(ReportEngine::class);$data=$engine->build($s);
-            if(count($data['rows'])>self::MAX_ROWS)throw ValidationException::withMessages(['export'=>'Restrânge filtrele: prea multe poziții pentru un export.']);
+            if(count($data['rows'])>$this->rowLimit)throw ValidationException::withMessages(['export'=>'Restrânge filtrele: prea multe poziții pentru un export.']);
             $sections=[['title'=>'Sinteză','columns'=>$data['columns'],'rows'=>$data['rows'],'total'=>$data['total']]];
             if($data['documentTable']){
                 $rows=$this->limited($engine->documentQuery($s))->map($engine->documentMapper())->all();

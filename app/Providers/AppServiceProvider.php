@@ -12,6 +12,13 @@ class AppServiceProvider extends ServiceProvider {
         $this->app->scoped(\App\Domain\Finance\CompanyFinanceRules::class);
     }
     public function boot(): void {
+        \Illuminate\Support\Facades\RateLimiter::for('financial-exports',function(\Illuminate\Http\Request $request){
+            $company=app(CompanyContext::class)->requireId();
+            return [
+                \Illuminate\Cache\RateLimiting\Limit::perMinute(max(1,(int)config('exports.user_per_minute',6)))->by('user:'.$request->user()->id),
+                \Illuminate\Cache\RateLimiting\Limit::perMinute(max(1,(int)config('exports.company_per_minute',15)))->by('company:'.$company),
+            ];
+        });
         \Livewire\Livewire::addPersistentMiddleware([\App\Http\Middleware\RequireCompany::class]);
         Gate::define('manage-company',fn(User $user)=>$user->id===auth()->id() && app(CompanyContext::class)->isAdmin());
         Gate::define('manage-budget',fn(User $user)=>$user->id===auth()->id() && app(CompanyContext::class)->isAdmin());

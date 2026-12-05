@@ -3,6 +3,7 @@
         <div><h2>Registru cheltuieli</h2><p>Documente atribuite perioadei selectate · {{ $period->month?sprintf('%02d.%04d',$period->month,$period->year):'Tot anul '.$period->year }}</p></div>
         <div class="finance-buttons">
             <a class="secondary-button action-button" href="{{ route('reports.export',['format'=>'xlsx','report'=>$type==='invoices'?'invoice-register':'expense-register','year'=>$period->year,'month'=>$period->month??'all','filters'=>$filters,'sort'=>$sort,'direction'=>$direction]) }}"><x-icon name="file-spreadsheet"/>Export Excel</a>
+            <a class="secondary-button action-button" href="{{ route('reports.export',['format'=>'csv','report'=>$type==='invoices'?'invoice-register':'expense-register','year'=>$period->year,'month'=>$period->month??'all','filters'=>$filters,'sort'=>$sort,'direction'=>$direction]) }}"><x-icon name="file-down"/>Export CSV</a>
             <button type="button" class="secondary-button action-button" wire:click="newExpense"><x-icon name="plus"/>Cheltuială manuală</button>
             <button type="button" class="primary-button action-button" wire:click="newInvoice"><x-icon name="plus"/>Adaugă factură</button>
         </div>

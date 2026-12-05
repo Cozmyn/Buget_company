@@ -16,11 +16,12 @@
             <div><h2>{{ $cards[$report][0] }}</h2><p>{{ $result['context']??'Selectează filtrele raportului.' }}</p></div>
             @if($result)<div class="finance-buttons">
                 <a class="secondary-button action-button" href="{{ route('reports.export',['format'=>'xlsx',...$exportQuery]) }}"><x-icon name="file-spreadsheet"/>Export Excel</a>
+            <a class="secondary-button action-button" href="{{ route('reports.export',['format'=>'csv',...$exportQuery]) }}"><x-icon name="file-down"/>Export CSV</a>
                 <a class="primary-button action-button" href="{{ route('reports.export',['format'=>'pdf',...$exportQuery]) }}"><x-icon name="file-down"/>Export PDF</a>
             </div>@endif
         </div>
         <section class="card report-filters-card" aria-label="Filtre raport">
-            <div class="report-filter-heading"><div><h3>Filtre</h3><p>Perioada este preluată din selectorul An / Lună din bara superioară.</p></div><button type="button" class="secondary-button" wire:click="clearFilters">Resetează</button></div>
+            <div class="report-filter-heading"><div><h3>Filtre</h3><p>Perioada este preluată din selectorul An / Lună din bara superioară. Pentru selecții mari folosește CSV sau filtre mai restrânse.</p></div><button type="button" class="secondary-button" wire:click="clearFilters">Resetează</button></div>
             <div class="report-filters">
                 @if(in_array($report,['monthly','departments','variance']))
                     <label>Tip buget<select wire:model.live="filters.kind" aria-label="Tip buget"><option value="expense">Cheltuieli</option><option value="income">Venituri</option></select></label>

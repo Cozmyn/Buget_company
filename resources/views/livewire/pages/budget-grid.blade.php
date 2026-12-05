@@ -3,6 +3,7 @@
         <div><h2>Planificare bugetară</h2><p>{{ $mode==='edit'?'Plan anual pe 12 luni':'Execuție bugetară pentru perioada selectată' }} · {{ $mode==='edit'?$loadedYear:$period->year }}</p></div>
         <div class="finance-buttons">
             <a class="secondary-button action-button" href="{{ route('reports.export',['format'=>'xlsx','report'=>'budget','year'=>$mode==='edit'?$loadedYear:$period->year,'month'=>$mode==='edit'?'all':($period->month??'all'),'filters'=>array_filter(['kind'=>$kind,'department'=>$departmentId,'center'=>$centerId])]) }}"><x-icon name="file-spreadsheet"/>Export Excel</a>
+            <a class="secondary-button action-button" href="{{ route('reports.export',['format'=>'csv','report'=>'budget','year'=>$mode==='edit'?$loadedYear:$period->year,'month'=>$mode==='edit'?'all':($period->month??'all'),'filters'=>array_filter(['kind'=>$kind,'department'=>$departmentId,'center'=>$centerId])]) }}"><x-icon name="file-down"/>Export CSV</a>
         <div class="budget-switch" role="group" aria-label="Mod buget">
             @if($admin)<button type="button" wire:click="setMode('edit')" @class(['selected'=>$mode==='edit']) aria-pressed="{{ $mode==='edit'?'true':'false' }}">Editare plan</button>@endif
             <button type="button" wire:click="setMode('compare')" @class(['selected'=>$mode==='compare']) aria-pressed="{{ $mode==='compare'?'true':'false' }}">Plan vs Realizat</button>
