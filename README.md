@@ -32,3 +32,5 @@ Reguli permanente: [docs/REGULI.md](docs/REGULI.md).
 [Documentația etapei 6 — Dashboard, rapoarte și exporturi](docs/etapa-6.md).
 
 [Regulile veniturilor, stornărilor și recunoașterii](docs/reguli-venituri.md). Consolidare înaintea etapei 7: [REGULI.md](docs/REGULI.md).
+
+[Verificări cPanel, backup și SMTP](docs/operare-cpanel.md) · [Import consolidat și copiere companie](docs/buget-consolidat.md).

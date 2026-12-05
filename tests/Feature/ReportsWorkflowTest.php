@@ -150,4 +150,46 @@ final class ReportsWorkflowTest extends TestCase
         $top=ReportEngine::topSix($rows,'difference',true);
         $this->assertSame(ReportEngine::sum(array_column($rows,'difference')),ReportEngine::sum(array_column($top,'difference')));
     }
+    public function test_export_limits_csv_and_rate_limit_are_enforced(): void {
+        $this->fixture();$limits=app(\App\Domain\Reports\ExportLimits::class);
+        $this->assertSame(500,$limits->limits('xlsx','128M',30)['rows']);
+        $this->assertSame(125,$limits->limits('pdf','128M',30)['rows']);
+        $this->assertSame(1500,$limits->limits('csv','128M',30)['rows']);
+        $this->assertSame(250,$limits->limits('xlsx','128M',20)['rows']);
+        $this->assertSame(0,$limits->limits('pdf','64M',30)['rows']);
+        config(['exports.user_per_minute'=>20,'exports.company_per_minute'=>30,'exports.rows.xlsx'=>1]);
+        $url=fn($fmt)=>route('reports.export',['format'=>$fmt,'report'=>'suppliers','year'=>2026,'month'=>3]);
+        $this->get($url('xlsx'))->assertStatus(422);
+        $csv=$this->get($url('csv'))->assertOk()->assertHeader('Content-Type','text/csv; charset=UTF-8')->getContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF",$csv);
+        $this->assertStringContainsString("'=1+1",$csv);
+        $this->assertStringContainsString('833,00',$csv);
+        $this->assertStringContainsString('595,00',$csv);
+        $company=app(CompanyContext::class)->requireId();
+        $lock=\Illuminate\Support\Facades\Cache::lock('finance-export-company:'.$company,120);
+        $this->assertTrue($lock->get());
+        try{$this->get($url('csv'))->assertStatus(429);}finally{$lock->release();}
+        // Reset only the test's array cache and verify the actual route middleware.
+        \Illuminate\Support\Facades\Cache::flush();
+        config(['exports.user_per_minute'=>2,'exports.company_per_minute'=>5]);
+        $this->get($url('csv'))->assertOk();$this->get($url('csv'))->assertOk();$this->get($url('csv'))->assertStatus(429);
+    }
+    public function test_income_over_plan_is_favorable_and_due_currencies_are_not_aggregated(): void {
+        $f=$this->fixture();$e=app(ReportEngine::class);
+        $income=$e->build($this->selection('variance',3,['kind'=>'income']));
+        $this->assertSame(18000,$income['total'][3]);
+        $this->assertSame('#16A34A',$income['chart']['steps'][1]['color']);
+        foreach(['EUR','USD','GBP','CHF','RON'] as $i=>$currency){
+            Invoice::create(['supplier_id'=>$f['supplier']->id,'number'=>'FX-'.$i,'invoice_date'=>now()->toDateString(),'due_date'=>now()->addDays($i+1)->toDateString(),'currency'=>$currency,'exchange_rate_micros'=>$currency==='RON'?1000000:5000000,'subtotal_minor'=>12345,'tax_minor'=>0,'total_minor'=>12345,'status'=>'finalized']);
+        }
+        $data=app(DashboardData::class)->build(new Period(2026,3),'both');
+        $this->assertSame(['EUR','USD','GBP','CHF','RON'],array_column($data['due'],'currency'));
+        $this->assertSame([12345,12345,12345,12345,12345],array_column($data['due'],'remaining'));
+        $this->assertArrayNotHasKey('dueTotal',$data);
+        // No expense overrun => favorable income must not trigger the budget alert.
+        BudgetLine::where('expense_category_id',$f['cat']->id)->where('month',3)->firstOrFail()->update(['amount_minor'=>100000]);
+        $this->assertFalse(app(DashboardData::class)->build(new Period(2026,3),'income')['hasOverrun']);
+        $this->withoutVite();
+        Livewire::test(Reports::class)->call('openReport','categories')->assertSee('nu și subcategoriile');
+    }
 }

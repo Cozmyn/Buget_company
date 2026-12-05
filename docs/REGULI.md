@@ -68,7 +68,7 @@ Acest fișier este contractul permanent de implementare. Specificațiile origina
 ## Contract raportare — etapa 6
 - ReportEngine folosește ExpenseVarianceQuery, IncomeStatistics și StatisticalBasis. ReportSelection validează filtrele pe companie. Afișarea și exportul provin din același dataset; sume în bani întregi; conversie în lei numai la afișare. Nu suma plățile cu realizatul și nu aduna documente întregi când sunt alocate parțial pe perioadă.
 - Exact șase carduri; niciun modul suplimentar. Furnizor/stare fără plan corespondent: nu calcula abatere artificială. Waterfall însumează toate contribuțiile semnate, inclusiv Altele. Dashboard-ul avertizează și la depășiri de categorie/lună când totalul este sub plan. Scadențe 14 zile de la data curentă, rest brut, maximum 5.
-- Exporturi XLSX/PDF autentificate, date live, private/no-store, limite explicite fără trunchiere, text explicit în XLSX pentru a preveni formula injection. Documentele/fișierele private nu sunt expuse în export. Vezi docs/etapa-6.md.
+- Exporturi XLSX/PDF/CSV autentificate, date live, private/no-store, limite adaptive fără trunchiere, throttle utilizator/companie și lock concurent, text explicit în XLSX pentru a preveni formula injection. Documentele/fișierele private nu sunt expuse în export. Vezi docs/etapa-6.md.
 
 
 ## Consolidare înaintea etapei 7
@@ -76,3 +76,6 @@ Acest fișier este contractul permanent de implementare. Specificațiile origina
 - IncomeReceiptDate validează data încasării/regularizării la creare, editare, încasare și modificare Eloquent a datei: data documentului <= data încasării <= azi, conform fusului aplicației, independent de regula de recunoaștere. Datele istorice anterioare consolidării nu sunt rescrise automat.
 - Migrarea 000010 conține income_number_uq (company_id, invoice_number) și income_occurrence_uq (company_id, recurrence_source_id, recurrence_month). Valorile NULL sunt permise pentru documentele fără număr/recurență; duplicatele cheilor complete sunt respinse de baza de date. Teste cu inserări directe.
 - Recurența: fereastra RecurrenceWindow este calculată pe server; strict după luna sursei, luna curentă + două luni, fără backfill. Nu se generează realizat, număr fiscal sau încasare. Veniturile sunt numai RON, explicit în UI.
+
+- Alegerea bazei TVA la crearea companiei este obligatorie, fără preselectare. Procedura pentru date de test, backup DB + private_documents, SMTP și verificarea PHP sunt în [operare-cpanel.md](operare-cpanel.md).
+- Transferurile bugetare consolidate folosesc previzualizare și confirmare atomică, verificare revizie sub lock, audit, limite explicite și lunile închise nemodificate. Vezi [buget-consolidat.md](buget-consolidat.md).

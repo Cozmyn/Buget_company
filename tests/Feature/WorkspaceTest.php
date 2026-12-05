@@ -21,6 +21,10 @@ class WorkspaceTest extends TestCase {
         $this->assertDatabaseHas('company_users',['user_id'=>auth()->id(),'role'=>'admin']);
         foreach(array_keys(Workspace::SECTIONS) as $section) $this->get('/'.$section)->assertOk();
     }
+    public function test_registration_requires_explicit_vat_choice(): void {
+        $this->post('/register',['name'=>'Test','company_name'=>'Fără bază','email'=>'missing@example.test','password'=>'ParolaDeTest123!','password_confirmation'=>'ParolaDeTest123!'])->assertSessionHasErrors('statistical_basis');
+        $this->assertDatabaseMissing('companies',['name'=>'Fără bază']);
+    }
     public function test_authenticated_user_without_membership_is_denied(): void {
         $user=User::create(['name'=>'Test','email'=>'orphan@example.com','password'=>'ParolaDeTest123!']);
         $this->actingAs($user)->get('/panou-general')->assertForbidden();

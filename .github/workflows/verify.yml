@@ -52,6 +52,7 @@ jobs:
           find storage/framework/views -name '*.php' -print0 | xargs -0 -r -n1 php -l
       - name: Hosting preflight and synthetic export benchmarks
         run: |
+          set -o pipefail
           php scripts/check-hosting.php
           composer check-platform-reqs --no-dev
           mkdir -p artifacts/screenshots
