@@ -28,6 +28,9 @@ final class InvoiceList extends Workspace
     public array $lines=[];
     public array $manual=[];
     public array $payment=[];
+    public array $removeAttachments=[];
+    public ?int $replaceAttachment=null;
+    public bool $removeManualAttachment=false;
     public $attachment=null;
     public $paymentAttachment=null;
 
@@ -35,14 +38,14 @@ final class InvoiceList extends Workspace
         $p=$this->period();return sprintf('%04d-%02d',$p->year,$p->month??(now()->year===$p->year?now()->month:1));
     }
     private function newLine(): array {
-        return ['description'=>'','department_id'=>'','cost_center_id'=>'','expense_category_id'=>'','quantity'=>'1','unit_price'=>'','vat'=>'0','start'=>$this->currentMonth(),'count'=>'1','allocations'=>[]];
+        return ['id'=>null,'description'=>'','department_id'=>'','cost_center_id'=>'','expense_category_id'=>'','quantity'=>'1','unit_price'=>'','vat'=>'0','start'=>$this->currentMonth(),'count'=>'1','allocations'=>[]];
     }
     private function defaults(): void {
         $this->header=['supplier_id'=>'','supplier_tax_id'=>'','number'=>'','invoice_date'=>now()->toDateString(),'due_date'=>'','currency'=>'RON','rate'=>'1','document_type'=>'normal','original_invoice_id'=>'','status'=>'finalized'];
         $this->lines=[$this->newLine()];
         $this->manual=['date'=>now()->toDateString(),'period'=>$this->currentMonth(),'description'=>'','supplier_id'=>'','department_id'=>'','cost_center_id'=>'','expense_category_id'=>'','amount'=>'','tax'=>'0','status'=>'finalized','document_type'=>'normal','original_expense_id'=>''];
         $this->payment=['date'=>now()->toDateString(),'amount'=>'','method'=>'transfer','account'=>'','note'=>''];
-        $this->attachment=null;$this->paymentAttachment=null;
+        $this->attachment=null;$this->paymentAttachment=null;$this->removeAttachments=[];$this->replaceAttachment=null;$this->removeManualAttachment=false;
     }
     public function mount(): void {parent::mount();$this->defaults();}
     #[On('period-changed')]
@@ -119,13 +122,13 @@ final class InvoiceList extends Workspace
     }
     public function saveInvoice(): void {
         $this->requirePanel('invoice');abort_unless($this->step===3,404);
-        $record=app(FinancialWriter::class)->saveInvoice($this->editingId,$this->header,$this->lines,$this->attachment);
+        $record=app(FinancialWriter::class)->saveInvoice($this->editingId,$this->header,$this->lines,$this->attachment,$this->removeAttachments,$this->replaceAttachment);
         $this->type='invoices';$this->closePanel();$this->showDetail($record->id);$this->resetPage();
         $this->dispatch('toast',message:'Factura a fost salvată.');
     }
     public function saveExpense(): void {
         $this->requirePanel('manual');
-        $record=app(FinancialWriter::class)->saveExpense($this->editingId,$this->manual,$this->attachment);
+        $record=app(FinancialWriter::class)->saveExpense($this->editingId,$this->manual,$this->attachment,$this->removeManualAttachment);
         $this->type='manual';$this->closePanel();$this->showDetail($record->id);$this->resetPage();$this->dispatch('toast',message:'Cheltuiala a fost salvată.');
     }
     public function showDetail(int $id): void {
@@ -144,7 +147,7 @@ final class InvoiceList extends Workspace
             $this->lines=[];
             foreach(InvoiceLine::where('invoice_id',$id)->orderBy('id')->get() as $line){
                 $alloc=InvoiceLineAllocation::where('invoice_line_id',$line->id)->orderBy('year')->orderBy('month')->get()->map(fn($a)=>['period'=>sprintf('%04d-%02d',$a->year,$a->month),'amount'=>InvoiceMath::input($a->amount_minor)])->all();
-                $this->lines[]=['description'=>$line->description,'department_id'=>(string)$line->department_id,'cost_center_id'=>(string)$line->cost_center_id,'expense_category_id'=>(string)$line->expense_category_id,
+                $this->lines[]=['id'=>$line->id,'description'=>$line->description,'department_id'=>(string)$line->department_id,'cost_center_id'=>(string)$line->cost_center_id,'expense_category_id'=>(string)$line->expense_category_id,
                     'quantity'=>(string)$line->quantity,'unit_price'=>InvoiceMath::input($line->unit_price_minor),'vat'=>InvoiceMath::input($line->vat_basis_points),'start'=>$alloc[0]['period']??$this->currentMonth(),'count'=>(string)max(1,count($alloc)),'allocations'=>$alloc];
             }
         }else{
@@ -179,6 +182,8 @@ final class InvoiceList extends Workspace
         $leafCategories=$categories->filter(fn($c)=>$c->active&&!in_array($c->id,$parentIds)&&(!$c->parent_id||$categories->firstWhere('id',$c->parent_id)?->active));
         $originalInvoices=$this->panel==='invoice'&&($this->header['document_type']??'')==='storno'?Invoice::where('supplier_id',(int)($this->header['supplier_id']??0))->where('document_type','normal')->whereIn('status',['finalized','partially_paid','paid'])->orderByDesc('invoice_date')->limit(200)->get():collect();
         $originalExpenses=$this->panel==='manual'&&($this->manual['document_type']??'')==='storno'?Expense::where('document_type','normal')->where('status','finalized')->latest('date')->limit(200)->get():collect();
+        $draftAttachments=$this->panel==='invoice'&&$this->editingId?InvoiceAttachment::where('invoice_id',$this->editingId)->get():collect();
+        $draftManualAttachment=$this->panel==='manual'&&$this->editingId?Expense::find($this->editingId)?->attachment_path:null;
         $prepared=null;$impact=null;$previewError=null;
         if($this->panel==='invoice'&&$this->step>=2){
             try{
@@ -207,6 +212,6 @@ final class InvoiceList extends Workspace
             }
             $history=$ledger->history($this->type,$detail->id);
         }
-        return $data+compact('suppliers','departments','centers','categories','leafCategories','originalInvoices','originalExpenses','prepared','impact','previewError','detail','detailLines','allocations','payments','attachments','balance','history')+['statuses'=>ExpenseLedger::STATUSES];
+        return $data+compact('suppliers','departments','centers','categories','leafCategories','originalInvoices','originalExpenses','prepared','impact','previewError','draftAttachments','draftManualAttachment','detail','detailLines','allocations','payments','attachments','balance','history')+['statuses'=>ExpenseLedger::STATUSES];
     }
 }

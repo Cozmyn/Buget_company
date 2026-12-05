@@ -7,7 +7,11 @@ final class InvoiceLineAllocation extends CompanyRecord
     protected $fillable=['invoice_line_id','year','month','amount_minor','net_amount_minor'];
     protected function casts(): array { return [...parent::casts(),'amount_minor'=>'integer','net_amount_minor'=>'integer']; }
     protected static function booted(): void {
-        static::forceDeleting(static function(){ throw new \LogicException('Ștergerea fizică nu este permisă.'); });
+        static::forceDeleting(static function(self $record): void {
+            $invoice=Invoice::find(InvoiceLine::withTrashed()->find($record->invoice_line_id)?->invoice_id);
+            if(!$invoice||$invoice->status!=='draft') throw new \LogicException('Ștergerea fizică este permisă numai în draft.');
+            \Illuminate\Support\Facades\Gate::authorize('update',$invoice);
+        });
         static::saving(static function(self $record): void {
         \App\Support\MinorMoney::total($record->getAttributes()['amount_minor']??null);
         if(!array_key_exists('net_amount_minor',$record->getAttributes())){

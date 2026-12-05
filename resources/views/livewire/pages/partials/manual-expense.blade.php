@@ -17,6 +17,9 @@
                     @foreach($originalExpenses as $original)<option value="{{ $original->id }}">{{ $original->description }} · {{ $original->date->format('d.m.Y') }}</option>@endforeach
                 </select></label>
             @endif
+            @if($draftManualAttachment)
+                <div class="full-field finance-summary"><a href="{{ route('documents.download',['cheltuiala',$editingId]) }}">Document existent</a><label><input type="checkbox" wire:model="removeManualAttachment"> Elimină documentul la salvare</label><small class="field-help">Un fișier nou înlocuiește documentul existent; nu selecta simultan eliminarea.</small></div>
+            @endif
             <label class="full-field finance-upload">Atașament opțional<input type="file" wire:model="attachment" accept=".pdf,.jpg,.jpeg,.png,.webp"><small class="field-help">PDF sau imagine, maximum 10 MB.</small></label>
         </div>
         <p wire:loading wire:target="attachment">Se încarcă documentul…</p>

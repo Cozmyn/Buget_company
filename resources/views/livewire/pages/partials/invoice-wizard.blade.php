@@ -67,6 +67,19 @@
             @endforeach
             @if($step===2)<button type="button" class="secondary-button action-button" wire:click="addLine"><x-icon name="plus"/>Adaugă linie</button>@endif
             @if($step===3)
+                @if($draftAttachments->isNotEmpty())
+                    <section class="finance-summary">
+                        <h3>Atașamente existente</h3>
+                        @foreach($draftAttachments as $a)
+                            <div wire:key="draft-attachment-{{ $a->id }}">
+                                <a href="{{ route('documents.download',['factura',$a->id]) }}">{{ $a->original_name }}</a>
+                                <label><input type="checkbox" wire:model="removeAttachments" value="{{ $a->id }}"> Elimină la salvare</label>
+                            </div>
+                        @endforeach
+                        <label>Înlocuiește un atașament (opțional)<select wire:model="replaceAttachment"><option value="">Adaugă un fișier nou</option>@foreach($draftAttachments as $a)<option value="{{ $a->id }}">{{ $a->original_name }}</option>@endforeach</select></label>
+                        <small class="field-help">Eliminarea sau înlocuirea este efectuată numai la salvarea draftului.</small>
+                    </section>
+                @endif
                 <label class="finance-upload">Atașament PDF sau imagine (opțional, max. 10 MB)<input type="file" wire:model="attachment" accept=".pdf,.jpg,.jpeg,.png,.webp"><small class="field-help">Documentul este păstrat privat, în afara public/.</small></label>
                 <p wire:loading wire:target="attachment" role="status">Se încarcă documentul…</p>
             @endif

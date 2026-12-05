@@ -2,6 +2,8 @@
 namespace App\Domain\Expenses;
 
 use App\Domain\Documents\PrivateDocuments;
+use App\Domain\Documents\OrphanDocuments;
+use App\Domain\Audit\AuditTrail;
 use App\Models\{Company,Department,CostCenter,ExpenseCategory,Supplier,Invoice,InvoiceLine,InvoiceLineAllocation,InvoicePayment,InvoiceAttachment,Expense};
 use App\Support\{CompanyContext,MinorMoney,Period};
 use Illuminate\Http\UploadedFile;
@@ -74,33 +76,26 @@ final class FinancialWriter
             $math=InvoiceMath::line($line,$h['exchange_rate_micros']);
             $net=InvoiceMath::ron($math['subtotal_minor'],$h['exchange_rate_micros']);
             $alloc=$withAllocation?NetAllocation::apply(InvoiceMath::allocation($math['ron_minor'],$line['allocations']??[]),$net):[];
-            $result[]=['data'=>['description'=>trim($v['description']),...$this->dimensions($v),...collect($math)->except('ron_minor')->all()],'ron'=>$math['ron_minor'],'net_ron'=>$net,'allocations'=>$alloc];
+            $result[]=['id'=>$line['id']??null,'data'=>['description'=>trim($v['description']),...$this->dimensions($v),...collect($math)->except('ron_minor')->all()],'ron'=>$math['ron_minor'],'net_ron'=>$net,'allocations'=>$alloc];
             $subtotal+=$math['subtotal_minor'];$tax+=$math['tax_minor'];$total+=$math['total_minor'];$ron+=$math['ron_minor'];
             if($total>InvoiceMath::MAX_AMOUNT||$ron>InvoiceMath::MAX_AMOUNT) $this->fail('Factura depășește limita monetară.');
         }
         if($total<=0) $this->fail('Totalul facturii trebuie să fie pozitiv.');
         return ['header'=>[...$h,'subtotal_minor'=>$subtotal,'tax_minor'=>$tax,'total_minor'=>$total],'lines'=>$result,'ron'=>$ron];
     }
-    public function saveInvoice(?int $id,array $header,array $lines,?UploadedFile $file=null): Invoice {
-        return $this->transaction(function(array &$paths) use($id,$header,$lines,$file){
+    public function saveInvoice(?int $id,array $header,array $lines,?UploadedFile $file=null,array $removeAttachments=[],?int $replaceAttachment=null): Invoice {
+        return $this->transaction(function(array &$paths) use($id,$header,$lines,$file,$removeAttachments,$replaceAttachment){
             $existing=$id!==null?$this->scopedInvoice($id):null;
             if($existing&&$existing->status!=='draft') $this->fail('Doar facturile draft pot fi editate. Folosește storno pentru corecții.');
             $prepared=$this->prepare($header,$lines);$h=$prepared['header'];
             if(Invoice::withTrashed()->where('supplier_id',$h['supplier_id'])->where('number',$h['number'])->when($id!==null,fn($q)=>$q->where('id','<>',$id))->exists()) $this->fail('Există deja o factură cu acest număr la furnizor.');
             $invoice=$existing??new Invoice;
-            $invoice->fill($h)->save();
-            if($existing) foreach(InvoiceLine::where('invoice_id',$invoice->id)->get() as $old){
-                foreach(InvoiceLineAllocation::where('invoice_line_id',$old->id)->get() as $allocation) $allocation->delete();
-                $old->delete();
-            }
-            foreach($prepared['lines'] as $entry){
-                $line=InvoiceLine::create(['invoice_id'=>$invoice->id,...$entry['data']]);
-                foreach($entry['allocations'] as $allocation) InvoiceLineAllocation::create(['invoice_line_id'=>$line->id,...$allocation]);
-            }
-            if($file){
-                $path=$this->store($file,$paths);
-                InvoiceAttachment::create(['invoice_id'=>$invoice->id,'path'=>$path,'original_name'=>mb_substr(basename($file->getClientOriginalName()),0,255),'mime_type'=>$file->getMimeType(),'size_bytes'=>$file->getSize()]);
-            }
+            $targetStatus=$h['status'];
+            // Keep the parent in draft while applying the diff, including finalization.
+            $invoice->fill([...$h,'status'=>'draft'])->save();
+            $this->syncDraftLines($invoice,$prepared['lines']);
+            $this->syncDraftAttachments($invoice,$file,$paths,$removeAttachments,$replaceAttachment);
+            $invoice->update(['status'=>$targetStatus]);
             if($invoice->status==='finalized'&&$invoice->original_invoice_id){
                 $original=$this->scopedInvoice($invoice->original_invoice_id);
                 if($this->credited($original)>$original->total_minor) $this->fail('Stornările cumulate depășesc totalul facturii originale.');
@@ -128,6 +123,72 @@ final class FinancialWriter
             }
             return $invoice->fresh();
         });
+    }
+    /** Existing line IDs are stable; allocations are identified by their unique year/month. */
+    private function syncDraftLines(Invoice $invoice,array $entries): void {
+        $existing=InvoiceLine::where('invoice_id',$invoice->id)->get()->keyBy('id');
+        $seen=[];
+        foreach($entries as $entry){
+            $id=$entry['id'];
+            if($id!==null && $id!==''){
+                if(!is_int($id)&&(!is_string($id)||!ctype_digit($id))) $this->fail('Identificator linie invalid.');
+                $id=(int)$id;
+                if(!$existing->has($id)||isset($seen[$id])) $this->fail('Linie duplicată sau din altă factură.');
+                $line=$existing->get($id);$seen[$id]=true;
+                $line->fill($entry['data']);if($line->isDirty())$line->save();
+            }else{
+                $line=InvoiceLine::create(['invoice_id'=>$invoice->id,...$entry['data']]);
+            }
+            $old=InvoiceLineAllocation::withTrashed()->where('invoice_line_id',$line->id)->get()->keyBy(fn($a)=>$a->year.'-'.$a->month);
+            $kept=[];
+            foreach($entry['allocations'] as $data){
+                $key=$data['year'].'-'.$data['month'];$kept[$key]=true;
+                $allocation=$old->get($key);
+                if($allocation){
+                    if($allocation->trashed())$allocation->restore();
+                    $allocation->fill($data);if($allocation->isDirty())$allocation->save();
+                }else InvoiceLineAllocation::create(['invoice_line_id'=>$line->id,...$data]);
+            }
+            foreach($old as $key=>$allocation) if(!isset($kept[$key])) $this->deleteDraftChild($invoice,$allocation,'allocation');
+        }
+        foreach($existing as $id=>$line) if(!isset($seen[$id])){
+            foreach(InvoiceLineAllocation::withTrashed()->where('invoice_line_id',$line->id)->get() as $a) $this->deleteDraftChild($invoice,$a,'allocation');
+            $this->deleteDraftChild($invoice,$line,'line');
+        }
+        // Remove previously soft-deleted draft descendants from older implementations.
+        foreach(InvoiceLine::onlyTrashed()->where('invoice_id',$invoice->id)->get() as $line){
+            foreach(InvoiceLineAllocation::withTrashed()->where('invoice_line_id',$line->id)->get() as $a)$this->deleteDraftChild($invoice,$a,'allocation');
+            $this->deleteDraftChild($invoice,$line,'line');
+        }
+    }
+    private function deleteDraftChild(Invoice $invoice,\Illuminate\Database\Eloquent\Model $record,string $kind): void {
+        if($invoice->status!=='draft') $this->fail('Documentul nu mai este draft.');
+        $data=$record->getAttributes();
+        foreach(['company_id','path','attachment_path','created_at','updated_at','deleted_at'] as $key)unset($data[$key]);
+        // Anchor the snapshot to the invoice, not the soon-to-be-deleted child.
+        app(AuditTrail::class)->record('invoices',$invoice->id,'deleted',['draft_'.$kind.'_'.$record->id=>$data],[]);
+        $record->forceDelete();
+    }
+    private function syncDraftAttachments(Invoice $invoice,?UploadedFile $file,array &$paths,array $remove,?int $replace): void {
+        $existing=InvoiceAttachment::where('invoice_id',$invoice->id)->get()->keyBy('id');
+        if($replace!==null && (!$file||!$existing->has($replace)||in_array($replace,$remove))) $this->fail('Alege un atașament existent și un fișier nou pentru înlocuire.');
+        foreach($remove as $id){
+            if((!is_int($id)&&(!is_string($id)||!ctype_digit($id)))||!$existing->has((int)$id)) $this->fail('Atașament din alt document sau invalid.');
+        }
+        foreach(array_unique(array_map('intval',$remove)) as $id){
+            $a=$existing->get($id);$old=$a->path;
+            $this->deleteDraftChild($invoice,$a,'attachment');
+            app(OrphanDocuments::class)->afterCommit((int)$invoice->company_id,$old);
+        }
+        if($file){
+            $data=['path'=>$this->store($file,$paths),'original_name'=>mb_substr(basename($file->getClientOriginalName()),0,255),'mime_type'=>$file->getMimeType(),'size_bytes'=>$file->getSize()];
+            if($replace!==null){
+                $a=$existing->get($replace);$old=$a->path;
+                app(AuditTrail::class)->record('invoices',$invoice->id,'updated',['attachment_replaced_'.$a->id=>$a->original_name],['attachment_replaced_'.$a->id=>$data['original_name'].' (fișier nou)']);
+                $a->fill($data)->save();
+                app(OrphanDocuments::class)->afterCommit((int)$invoice->company_id,$old);
+            }else InvoiceAttachment::create(['invoice_id'=>$invoice->id,...$data]);
+        }
     }
     public function credited(Invoice $invoice): int {
         Gate::authorize('view',$invoice);
@@ -176,8 +237,8 @@ final class FinancialWriter
             if($invoice->original_invoice_id) $this->refreshStatus($this->scopedInvoice($invoice->original_invoice_id));
         });
     }
-    public function saveExpense(?int $id,array $input,?UploadedFile $file=null): Expense {
-        return $this->transaction(function(array &$paths) use($id,$input,$file){
+    public function saveExpense(?int $id,array $input,?UploadedFile $file=null,bool $removeAttachment=false): Expense {
+        return $this->transaction(function(array &$paths) use($id,$input,$file,$removeAttachment){
             $record=$id!==null?Expense::find($id):new Expense;abort_unless($record,404);
             if($id!==null){Gate::authorize('update',$record);if($record->status!=='draft') $this->fail('Doar cheltuielile draft pot fi editate.');}
             $v=Validator::make($input,['date'=>'required|date_format:Y-m-d','period'=>['required','regex:/^(20[0-9]{2}|2100)-(0[1-9]|1[0-2])$/'],'description'=>'required|string|max:255',
@@ -195,9 +256,15 @@ final class FinancialWriter
                 if($v['status']==='finalized'&&($already+$amount>$original->amount_minor||$creditTax+$tax>$original->tax_minor||$already-$creditTax+$amount-$tax>$original->amount_minor-$original->tax_minor)) $this->fail('Stornările depășesc totalul, TVA sau valoarea netă a cheltuielii originale.');
             }
             [$year,$month]=array_map('intval',explode('-',$v['period']));new Period($year,$month);
-            $path=$file?$this->store($file,$paths):$record->attachment_path;
+            $oldPath=$record->attachment_path;
+            if($removeAttachment&&$file) $this->fail('Alege eliminarea sau înlocuirea documentului, nu ambele.');
+            $path=$file?$this->store($file,$paths):($removeAttachment?null:$oldPath);
             $record->fill([...$dims,'supplier_id'=>$supplier,'date'=>$v['date'],'year'=>$year,'month'=>$month,'description'=>trim($v['description']),
                 'amount_minor'=>$amount,'tax_minor'=>$tax,'status'=>$v['status'],'document_type'=>$v['document_type'],'original_expense_id'=>$original?->id,'attachment_path'=>$path])->save();
+            if($path!==$oldPath){
+                app(AuditTrail::class)->record('expenses',$record->id,'updated',['attachment'=>$oldPath?'Document existent':null],['attachment'=>$path?($oldPath?'Document înlocuit':'Document adăugat'):null]);
+                app(OrphanDocuments::class)->afterCommit((int)$record->company_id,$oldPath);
+            }
             return $record;
         });
     }
