@@ -1,4 +1,4 @@
-<div class="workspace" x-data="{more:false}">
+<div class="workspace" x-data="{more:false,toast:'',toastTimer:null}" @toast.window="toast=$event.detail.message; clearTimeout(toastTimer); toastTimer=setTimeout(()=>toast='',4000)">
     <a class="skip-link" href="#main-content">Sari la conținut</a>
     <aside class="sidebar" aria-label="Navigare principală">
         <a class="brand" href="{{ route('workspace.panou-general') }}" wire:navigate><span class="brand-mark"><x-icon name="chart-no-axes-combined"/></span><span>Buget Company<small>Control bugetar</small></span></a>
@@ -30,4 +30,5 @@
         @endforeach
         <form method="POST" action="{{ route('logout') }}">@csrf<button class="nav-item"><x-icon name="log-out"/>Deconectare</button></form>
     </div>
+    <div x-cloak x-show="toast" class="toast-message" role="status" aria-live="polite"><x-icon name="check-circle"/><span x-text="toast"></span><button type="button" class="icon-button" @click="toast=''" aria-label="Închide notificarea"><x-icon name="x"/></button></div>
 </div>

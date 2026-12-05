@@ -32,6 +32,7 @@ final class CatalogService
         Gate::authorize('manage-company');
         $company=app(CompanyContext::class)->requireId();
         $model=$this->model($type);
+        foreach(['parent_id','department_id','tax_id'] as $field) if(($input[$field]??null)==='') $input[$field]=null;
         $validated=Validator::make($input,[
             'name'=>'required|string|max:255',
             'active'=>'required|boolean',

@@ -47,9 +47,13 @@ final class Settings extends Workspace
         $this->member['email']=mb_strtolower(trim($this->member['email']));
         $unique=Rule::unique('users','email');
         if($this->editingMember!==null) $unique->ignore($this->editingMember);
+        try {
         $this->validate(['member.name'=>'required|string|max:255','member.email'=>['required','email','max:255',$unique],
             'member.role'=>'required|in:admin,user','member.password'=>[$this->editingMember===null?'required':'nullable','string','min:12','confirmed']]);
         app(CompanyAdministration::class)->saveMember($this->editingMember,$this->member);
+        } finally {
+            $this->member['password']=''; $this->member['password_confirmation']='';
+        }
         $this->closeMember(); $this->dispatch('toast',message:'Utilizatorul a fost salvat.');
     }
     protected function pageData(): array {
