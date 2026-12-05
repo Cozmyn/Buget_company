@@ -17,7 +17,7 @@ final class ProductionReadiness
         $add('APP_KEY',is_string($key)&&\Illuminate\Encryption\Encrypter::supported($key,(string)config('app.cipher')));
         foreach(['app/private/documents','framework/cache/data','framework/sessions','framework/views','logs'] as $path)
             $add('storage/'.$path,is_dir(storage_path($path))&&is_writable(storage_path($path)));
-        $add('bootstrap/cache',is_dir(bootstrap_path('cache'))&&is_writable(bootstrap_path('cache')));
+        $add('bootstrap/cache',is_dir(base_path('bootstrap/cache'))&&is_writable(base_path('bootstrap/cache')));
         $root=realpath((string)config('filesystems.disks.private_documents.root'));
         $public=realpath(public_path());
         $add('Disc documente în afara public/',is_string($root)&&is_string($public)&&$root!==$public&&!str_starts_with($root,$public.DIRECTORY_SEPARATOR));

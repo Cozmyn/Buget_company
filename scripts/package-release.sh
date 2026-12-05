@@ -30,7 +30,8 @@ php artisan route:list --except-vendor > /dev/null
   php artisan app:preflight --production
   php artisan documents:audit
   php artisan finance:audit
-  if php artisan route:list --json | grep -q '"name":"register"'; then echo 'Public registration unexpectedly enabled'; exit 1; fi
+  php artisan route:list --json > "$work/routes.json"
+  php -r '$routes=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);foreach($routes as $route){if(($route["name"]??null)==="register"||($route["uri"]??null)==="register"){fwrite(STDERR,"Public registration unexpectedly enabled\n");exit(1);}}' "$work/routes.json"
 )
 echo 'Production no-dev package smoke passed.'
 find bootstrap/cache -type f ! -name '.gitignore' -delete

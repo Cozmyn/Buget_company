@@ -44,6 +44,13 @@ jobs:
           composer validate --no-check-publish
           composer audit --locked
           npm audit --audit-level=high
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-locks
+          path: |
+            composer.lock
+            package-lock.json
+          if-no-files-found: error
       - name: Configure isolated test environment
         run: |
           cp .env.example .env
