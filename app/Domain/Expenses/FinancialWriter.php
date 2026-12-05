@@ -72,8 +72,9 @@ final class FinancialWriter
             if(!is_array($line)) $this->fail('Linie invalidă.');
             $v=Validator::make($line,['description'=>'required|string|max:255','department_id'=>'required|integer','cost_center_id'=>'required|integer','expense_category_id'=>'required|integer'])->validate();
             $math=InvoiceMath::line($line,$h['exchange_rate_micros']);
-            $alloc=$withAllocation?InvoiceMath::allocation($math['ron_minor'],$line['allocations']??[]):[];
-            $result[]=['data'=>['description'=>trim($v['description']),...$this->dimensions($v),...collect($math)->except('ron_minor')->all()],'ron'=>$math['ron_minor'],'allocations'=>$alloc];
+            $net=InvoiceMath::ron($math['subtotal_minor'],$h['exchange_rate_micros']);
+            $alloc=$withAllocation?NetAllocation::apply(InvoiceMath::allocation($math['ron_minor'],$line['allocations']??[]),$net):[];
+            $result[]=['data'=>['description'=>trim($v['description']),...$this->dimensions($v),...collect($math)->except('ron_minor')->all()],'ron'=>$math['ron_minor'],'net_ron'=>$net,'allocations'=>$alloc];
             $subtotal+=$math['subtotal_minor'];$tax+=$math['tax_minor'];$total+=$math['total_minor'];$ron+=$math['ron_minor'];
             if($total>InvoiceMath::MAX_AMOUNT||$ron>InvoiceMath::MAX_AMOUNT) $this->fail('Factura depășește limita monetară.');
         }
@@ -112,13 +113,15 @@ final class FinancialWriter
                 // original allocation even when their foreign gross totals match.
                 $sourceAllocations=InvoiceLineAllocation::whereIn('invoice_line_id',$source->flatten(1)->pluck('id'))->get()->groupBy('invoice_line_id');
                 $creditAllocations=InvoiceLineAllocation::whereIn('invoice_line_id',$corrected->flatten(1)->pluck('id'))->get()->groupBy('invoice_line_id');
-                $ronTotal=static function($lines,$allocations): int {
+                $ronTotal=static function($lines,$allocations,string $column='amount_minor'): int {
                     $total=0;
-                    foreach($lines as $l) foreach($allocations->get($l->id,collect()) as $a) $total=MinorMoney::signedTotal($total+$a->amount_minor);
+                    foreach($lines as $l) foreach($allocations->get($l->id,collect()) as $a) $total=MinorMoney::signedTotal($total+$a->{$column});
                     return $total;
                 };
                 foreach($corrected as $key=>$items) {
                     if(!$source->has($key)||$items->sum('total_minor')>$source[$key]->sum('total_minor')) $this->fail('Stornarea depășește valoarea originală pentru una dintre combinațiile categorie/centru de cost.');
+                    foreach(['subtotal_minor','tax_minor'] as $column) if($items->sum($column)>$source[$key]->sum($column)) $this->fail('Stornările depășesc subtotalul sau TVA original pe categorie.');
+                    if($ronTotal($items,$creditAllocations,'net_amount_minor')>$ronTotal($source[$key],$sourceAllocations,'net_amount_minor')) $this->fail('Stornările depășesc alocarea netă originală în RON.');
                     if($ronTotal($items,$creditAllocations)>$ronTotal($source[$key],$sourceAllocations)) $this->fail('Stornările depășesc alocarea originală în RON din cauza rotunjirii valutare. Verifică repartizarea liniilor.');
                 }
                 $this->refreshStatus($original);
@@ -140,7 +143,9 @@ final class FinancialWriter
     private function refreshStatus(Invoice $invoice): void {
         if($invoice->document_type!=='normal'||in_array($invoice->status,['draft','cancelled'],true)) return;
         $balance=$this->balance($invoice);
-        $invoice->update(['status'=>$balance['remaining']===0?'paid':($balance['paid']>0?'partially_paid':'finalized')]);
+        $status=$balance['paid']===0 && $balance['credited']===$invoice->total_minor?'fully_credited'
+            :($balance['remaining']===0?'paid':($balance['paid']>0?'partially_paid':'finalized'));
+        $invoice->update(['status'=>$status]);
     }
     public function payment(int $invoiceId,array $input,?UploadedFile $file=null): InvoicePayment {
         return $this->transaction(function(array &$paths) use($invoiceId,$input,$file){
@@ -186,7 +191,8 @@ final class FinancialWriter
                 $original=Expense::where('status','finalized')->where('document_type','normal')->find($v['original_expense_id']??null);
                 if(!$original||$original->supplier_id!=$supplier||$original->expense_category_id!=$dims['expense_category_id']||$original->department_id!=$dims['department_id']||$original->cost_center_id!=$dims['cost_center_id']) $this->fail('Storno trebuie să refere o cheltuială finalizată cu aceleași dimensiuni și furnizor.');
                 $already=MinorMoney::total(Expense::where('original_expense_id',$original->id)->where('status','finalized')->when($id!==null,fn($q)=>$q->where('id','<>',$id))->sum('amount_minor'));
-                if($v['status']==='finalized'&&$already+$amount>$original->amount_minor) $this->fail('Stornările depășesc cheltuiala originală.');
+                $creditTax=MinorMoney::total(Expense::where('original_expense_id',$original->id)->where('status','finalized')->when($id!==null,fn($q)=>$q->where('id','<>',$id))->sum('tax_minor'));
+                if($v['status']==='finalized'&&($already+$amount>$original->amount_minor||$creditTax+$tax>$original->tax_minor||$already-$creditTax+$amount-$tax>$original->amount_minor-$original->tax_minor)) $this->fail('Stornările depășesc totalul, TVA sau valoarea netă a cheltuielii originale.');
             }
             [$year,$month]=array_map('intval',explode('-',$v['period']));new Period($year,$month);
             $path=$file?$this->store($file,$paths):$record->attachment_path;

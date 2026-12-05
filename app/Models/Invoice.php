@@ -14,7 +14,7 @@ final class Invoice extends CompanyRecord
         \App\Support\MinorMoney::total($record->getAttributes()['subtotal_minor']??null);
         \App\Support\MinorMoney::total($record->getAttributes()['tax_minor']??null);
         \App\Support\MinorMoney::total($record->getAttributes()['total_minor']??null);
-        if (!in_array($record->status,['draft','finalized','partially_paid','paid','cancelled'],true)) throw new \InvalidArgumentException('Stare factură invalidă.');
+        if (!in_array($record->status,['draft','finalized','partially_paid','paid','fully_credited','cancelled'],true)) throw new \InvalidArgumentException('Stare factură invalidă.');
         \App\Domain\Expenses\InvoiceMath::validateRate($record->currency,$record->exchange_rate_micros);
         if ($record->subtotal_minor!==$record->total_minor-$record->tax_minor) throw new \InvalidArgumentException('Totalul facturii nu corespunde subtotalului și TVA.');
         });

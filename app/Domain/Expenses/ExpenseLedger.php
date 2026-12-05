@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 final class ExpenseLedger
 {
-    public const STATUSES=['draft'=>'Draft','finalized'=>'Finalizată','partially_paid'=>'Plătită parțial','paid'=>'Plătită integral','cancelled'=>'Anulată'];
+    public const STATUSES=['draft'=>'Draft','finalized'=>'Finalizată','partially_paid'=>'Plătită parțial','paid'=>'Plătită integral','fully_credited'=>'Stornată integral','cancelled'=>'Anulată'];
     public function query(Period $period,string $type,array $filters): Builder {
         app(CompanyContext::class)->requireId();
         $invoice=$type==='invoices';$model=$invoice?Invoice::class:Expense::class;$table=$invoice?'invoices':'expenses';
@@ -49,7 +49,7 @@ final class ExpenseLedger
         $totals=['billed'=>0,'paid'=>0,'remaining'=>0];
         // Totals concern entire documents matching the period/filter, not their partial allocations.
         // Draft/cancelled are visible but excluded; storno reduces billed, never paid.
-        foreach((clone $query)->whereIn($invoice?'invoices.status':'expenses.status',['finalized','partially_paid','paid'])->cursor() as $row){
+        foreach((clone $query)->whereIn($invoice?'invoices.status':'expenses.status',['finalized','partially_paid','paid','fully_credited'])->cursor() as $row){
             $sign=$row->document_type==='storno'?-1:1;
             if($invoice){
                 $paid=MinorMoney::total($row->paid_minor);

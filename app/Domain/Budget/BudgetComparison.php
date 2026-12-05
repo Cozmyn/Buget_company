@@ -44,7 +44,7 @@ final class BudgetComparison
     }
 
     private function incomeActual(Period $period,?int $department,?int $center): array {
-        $signed=DocumentType::signedAmountSql('incomes.amount_minor','incomes.document_type');
+        $signed=app(\App\Domain\Finance\StatisticalBasis::class)->signedSql('incomes');
         $rows=$this->incomeQuery($period,$department,$center)->selectRaw('incomes.income_category_id as category_id, SUM('.$signed.') as amount')
             ->groupBy('incomes.income_category_id')->toBase()->get();
         $map=[]; foreach($rows as $r) $map[(int)$r->category_id]=MinorMoney::signedTotal($r->amount);
@@ -96,7 +96,7 @@ final class BudgetComparison
             $items=app(ExpenseVarianceQuery::class)->invoiceDetails($period,$category,$department,$center,$page);
         } else {
             $column=app(IncomeRecognition::class)->dateColumn();
-            $signed=DocumentType::signedAmountSql('incomes.amount_minor','incomes.document_type');
+            $signed=app(\App\Domain\Finance\StatisticalBasis::class)->signedSql('incomes');
             $items=$this->incomeQuery($period,$department,$center)
                 ->where('incomes.income_category_id',$category)
                 ->leftJoin('customers',function(JoinClause $join){

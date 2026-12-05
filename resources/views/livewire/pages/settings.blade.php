@@ -8,11 +8,12 @@
                     <label>CUI / CIF (opțional)<input type="text" wire:model="company.tax_id" maxlength="30">@error('company.tax_id')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     <label class="full-field">Adresă (opțional)<input type="text" wire:model="company.address" maxlength="255">@error('company.address')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     <label class="full-field">Recunoașterea veniturilor<select wire:model="company.income_recognition"><option value="invoice_date">La data facturii</option><option value="received_date">La data încasării</option></select><small class="field-help">Regula va fi aplicată în modulul Venituri. Schimbarea ei recalculează perioadele istorice.</small>@error('company.income_recognition')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
+                    <label class="full-field">Baza statistică TVA<select wire:model="company.statistical_basis"><option value="gross">Brut — inclusiv TVA</option><option value="net">Net — fără TVA</option></select><small class="field-help">Se aplică tuturor perioadelor și rapoartelor. Modificarea recalculează realizatul istoric; planul bugetar trebuie verificat în aceeași bază. Facturile și plățile rămân brute.</small>@error('company.statistical_basis')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                 </div>
                 <div class="form-actions"><button class="primary-button" type="submit" wire:loading.attr="disabled" wire:target="saveCompany">Salvează</button></div>
             </form>
         @else
-            <dl class="company-details"><div><dt>Denumire</dt><dd>{{ $currentCompany->name }}</dd></div><div><dt>CUI / CIF</dt><dd>{{ $currentCompany->tax_id ?: '—' }}</dd></div><div><dt>Adresă</dt><dd>{{ $currentCompany->address ?: '—' }}</dd></div><div><dt>Recunoașterea veniturilor</dt><dd>{{ $currentCompany->income_recognition==='invoice_date'?'La data facturii':'La data încasării' }}</dd></div></dl>
+            <dl class="company-details"><div><dt>Denumire</dt><dd>{{ $currentCompany->name }}</dd></div><div><dt>CUI / CIF</dt><dd>{{ $currentCompany->tax_id ?: '—' }}</dd></div><div><dt>Adresă</dt><dd>{{ $currentCompany->address ?: '—' }}</dd></div><div><dt>Recunoașterea veniturilor</dt><dd>{{ $currentCompany->income_recognition==='invoice_date'?'La data facturii':'La data încasării' }}</dd></div><div><dt>Baza statistică TVA</dt><dd>{{ $currentCompany->statistical_basis==='net'?'Net — fără TVA':'Brut — inclusiv TVA' }}</dd></div></dl>
         @endif
     </section>
     @if($canManage)

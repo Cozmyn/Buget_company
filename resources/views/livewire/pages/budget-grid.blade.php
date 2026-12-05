@@ -101,7 +101,7 @@
     @else
         <section class="card budget-compare-card">
             <div class="budget-editor-heading"><div><h2>Plan vs Realizat</h2><p>{{ $kind==='expense'?'Cheltuieli':'Venituri' }} · {{ $period->month?$months[$period->month-1].' '.$period->year:'Tot anul '.$period->year }} · RON</p></div><span class="filter-chip">{{ $kind==='expense'?'Facturi și cheltuieli finalizate':'Venituri recunoscute' }}</span></div>
-            <div class="budget-grid-note"><x-icon name="info"/> Diferența = realizat minus buget. Selectează o categorie pentru documentele care compun realizatul.</div>
+            <div class="budget-grid-note"><x-icon name="info"/> Bază statistică: {{ app(\App\Domain\Finance\StatisticalBasis::class)->label() }}. Diferența = realizat minus buget. Selectează o categorie pentru documentele care compun realizatul.</div>
             @if(!$comparison['groups'])
                 <div class="empty-state"><x-icon name="chart-no-axes-combined"/><h3>Nu există date pentru perioada selectată.</h3><p>Schimbă filtrele sau adaugă valori în planul bugetar.</p>@if($admin)<button type="button" class="primary-button" wire:click="setMode('edit')">Editează planul</button>@endif</div>
             @else
@@ -166,7 +166,7 @@
                 <article class="budget-document" wire:key="budget-doc-{{ $kind }}-{{ $item->source??'income' }}-{{ $item->id }}">
                     <div class="budget-document-top"><strong>{{ $item->number ?: ($item->description??'Înregistrare manuală') }}</strong><strong class="actual">{{ \App\Support\MinorMoney::format(\App\Support\MinorMoney::signedTotal($item->amount)) }}</strong></div>
                     <p>{{ $item->partner??'Fără partener' }} · {{ \Illuminate\Support\Carbon::parse($item->date)->format('d.m.Y') }}</p>
-                    <span class="status-pill status-inactive"><x-icon :name="$item->document_type==='storno'?'undo-2':'receipt-text'"/>{{ $item->document_type==='storno'?'Storno · ':'' }}{{ ['finalized'=>'Finalizată','partially_paid'=>'Plătită parțial','paid'=>'Plătită integral','received'=>'Încasată'][$item->status]??$item->status }}</span>
+                    <span class="status-pill status-inactive"><x-icon :name="$item->document_type==='storno'?'undo-2':'receipt-text'"/>{{ $item->document_type==='storno'?'Storno · ':'' }}{{ ['finalized'=>'Finalizată','partially_paid'=>'Plătită parțial','paid'=>'Plătită integral','fully_credited'=>'Stornată integral','received'=>'Încasată'][$item->status]??$item->status }}</span>
                 </article>
             @empty
                 <div class="empty-state"><x-icon name="receipt-text"/><h3>Nu există documente.</h3><p>Nu sunt înregistrări realizate pentru această selecție.</p></div>

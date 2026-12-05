@@ -31,7 +31,7 @@ final class ExpenseVarianceQuery
           })->join('invoices',function(JoinClause $join){
               $join->on('invoice_lines.invoice_id','=','invoices.id')->on('invoice_lines.company_id','=','invoices.company_id');
           })->whereNull('invoice_lines.deleted_at')->whereNull('invoices.deleted_at')
-          ->whereIn('invoices.status',['finalized','partially_paid','paid'])
+          ->whereIn('invoices.status',['finalized','partially_paid','paid','fully_credited'])
           ->where('invoice_line_allocations.year',$period->year)->whereIn('invoice_line_allocations.month',$period->months());
         foreach(['department_id'=>$department,'cost_center_id'=>$center,'expense_category_id'=>$category] as $column=>$value) {
             if ($value!==null) $q->where('invoice_lines.'.$column,$value);
@@ -40,7 +40,7 @@ final class ExpenseVarianceQuery
     }
 
     private function signedAllocation(): string {
-        return DocumentType::signedAmountSql('invoice_line_allocations.amount_minor','invoices.document_type');
+        return DocumentType::signedAmountSql('invoice_line_allocations.'.app(\App\Domain\Finance\StatisticalBasis::class)->allocationColumn(),'invoices.document_type');
     }
 
     private function manual(Period $period,?int $department,?int $center,?int $category) {
@@ -50,7 +50,7 @@ final class ExpenseVarianceQuery
             ->when($center!==null,fn($q)=>$q->where('expenses.cost_center_id',$center))
             ->when($category!==null,fn($q)=>$q->where('expenses.expense_category_id',$category));
     }
-    private function signedManual(): string {return DocumentType::signedAmountSql('expenses.amount_minor','expenses.document_type');}
+    private function signedManual(): string {return app(\App\Domain\Finance\StatisticalBasis::class)->signedSql('expenses');}
     private function add(int $a,int $b): int {return MinorMoney::signedTotal($a+$b);}
 
     /** Invoice allocations and manual expenses, independently aggregated. */

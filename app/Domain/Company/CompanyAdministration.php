@@ -23,7 +23,7 @@ final class CompanyAdministration
     public function saveCompany(array $input): void {
         Gate::authorize('manage-company');
         $data=Validator::make($input,['name'=>'required|string|max:255','tax_id'=>'nullable|string|max:30','address'=>'nullable|string|max:255',
-            'income_recognition'=>'required|in:invoice_date,received_date'])->validate();
+            'income_recognition'=>'required|in:invoice_date,received_date','statistical_basis'=>'sometimes|required|in:gross,net'])->validate();
         DB::transaction(function() use($data){
             $company=Company::whereKey(app(CompanyContext::class)->requireId())->lockForUpdate()->firstOrFail();
             Gate::authorize('manage-company');

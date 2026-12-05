@@ -20,7 +20,7 @@
         <article class="card kpi"><span class="kpi-icon actual"><x-icon name="piggy-bank"/></span><p>Sold rămas</p><strong class="{{ $variance->remaining()<0?'state-overrun':'actual' }}">{{ $money::format($variance->remaining()) }}</strong><small>Plan: {{ $money::format($variance->planned) }}</small></article>
     </div>
     <section class="card empty-chart" wire:loading.class="is-loading">
-        <div class="chart-heading"><div><h2>Buget vs Realizat</h2><p>Cheltuieli · {{ $period->year }}</p></div><div class="chart-legend"><span><i style="background:#CBD5E1"></i>Buget</span><span><i style="background:#1E3A8A"></i>Realizat</span></div></div>
+        <div class="chart-heading"><div><h2>Buget vs Realizat</h2><p>Cheltuieli · {{ $period->year }} · {{ app(\App\Domain\Finance\StatisticalBasis::class)->label() }}</p></div><div class="chart-legend"><span><i style="background:#CBD5E1"></i>Buget</span><span><i style="background:#1E3A8A"></i>Realizat</span></div></div>
         @if($hasChartData)
             <div wire:key="expense-chart-{{ $period->year }}-{{ $period->month ?? 'all' }}">
                 <div wire:ignore x-data="budgetExpenseChart(@js($chart))" aria-label="Comparație buget și cheltuieli lunare" role="img">

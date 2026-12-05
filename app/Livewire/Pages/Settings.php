@@ -13,7 +13,7 @@ final class Settings extends Workspace
     use WithPagination;
     protected const SECTION='setari';
     protected const VIEW='livewire.pages.settings';
-    public array $company=['name'=>'','tax_id'=>'','address'=>'','income_recognition'=>'invoice_date'];
+    public array $company=['name'=>'','tax_id'=>'','address'=>'','income_recognition'=>'invoice_date','statistical_basis'=>'gross'];
     public array $member=['name'=>'','email'=>'','role'=>'user','password'=>'','password_confirmation'=>''];
     #[Locked] public ?int $editingMember=null;
     public bool $memberOpen=false;
@@ -24,7 +24,7 @@ final class Settings extends Workspace
     public function saveCompany(): void {
         Gate::authorize('manage-company');
         $this->validate(['company.name'=>'required|string|max:255','company.tax_id'=>'nullable|string|max:30','company.address'=>'nullable|string|max:255',
-            'company.income_recognition'=>'required|in:invoice_date,received_date']);
+            'company.income_recognition'=>'required|in:invoice_date,received_date','company.statistical_basis'=>'required|in:gross,net']);
         app(CompanyAdministration::class)->saveCompany($this->company);
         $this->dispatch('toast',message:'Setările companiei au fost salvate.');
     }
