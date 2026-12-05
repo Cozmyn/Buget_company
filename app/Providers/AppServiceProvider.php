@@ -16,7 +16,7 @@ class AppServiceProvider extends ServiceProvider {
         Gate::define('record-finance',fn(User $user)=>$user->id===auth()->id() && app(CompanyContext::class)->id()!==null);
         foreach([BudgetYear::class,BudgetLine::class,Department::class,CostCenter::class,IncomeCategory::class,ExpenseCategory::class,Supplier::class,Customer::class,Invoice::class,InvoiceLine::class,InvoiceLineAllocation::class,Income::class,Expense::class,InvoicePayment::class,InvoiceAttachment::class] as $model) {
             $model::observe(BusinessAuditObserver::class);
-            Gate::policy($model,CompanyRecordPolicy::class);
+            Gate::policy($model,in_array($model,[Invoice::class,InvoiceLine::class,InvoiceLineAllocation::class,Income::class,Expense::class,InvoicePayment::class,InvoiceAttachment::class],true)?\App\Policies\FinancialRecordPolicy::class:CompanyRecordPolicy::class);
         }
     }
 }
