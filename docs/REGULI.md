@@ -1,0 +1,29 @@
+# Reguli obligatorii — Buget Company
+
+Acest fișier este contractul permanent de implementare. Specificațiile originale prevalează. Nu se extinde produsul fără acordul utilizatorului.
+
+## Arhitectură și securitate
+- Laravel 12, PHP >=8.2, MySQL, Blade + Livewire, Tailwind, Fortify, ApexCharts local. Hosting shared cPanel. Nicio dependență de Docker, Redis, worker permanent, API extern, bancă, e-Factura, OCR, aprobări sau contabilitate completă.
+- Exact 7 secțiuni principale, în ordine: Panou general, Buget, Venituri, Cheltuieli și facturi, Rapoarte, Nomenclatoare, Setări. Fiecare are componentă Livewire proprie; Workspace este baza comună și shell-ul este în Blade.
+- CompanyContext din utilizatorul autentificat și company_users (un utilizator = o companie). Toate modelele de business folosesc BelongsToCompany. Fără context: citire zero, scriere interzisă. Nu accepta company_id din request. Autorizează fiecare acțiune, inclusiv Livewire, export și fișier. Global scope nu înlocuiește politicile. Fără withoutGlobalScopes sau query DB neizolat în fluxul utilizatorului; verifică actualizările bulk și FK compuse cu company_id. Admin și Utilizator; rolurile sunt gestionate în etapa 2.
+- Sumele stocate integer bani, unsigned BIGINT și limite PHP int; rotunjire half-up la intrare, fără float în calcule monetare, format 12.500,00 lei. Soft deletes pentru bugete, venituri, cheltuieli, facturi; audit al modificărilor importante.
+- Period(year:int, month:?int), null = tot anul. Un singur serviciu de perioadă. Datele se selectează pe interval [start,endExclusive).
+- Cheltuieli = alocări de linii ale facturilor finalizate/plătite parțial/plătite; exclude draft, anulat și soft-deleted. Plățile nu consumă încă o dată bugetul. Bugetul rămâne plan independent. Cheltuielile manuale intră în calcul după etapa 4, fără dublare.
+- Abatere cheltuieli = realizat minus buget; sold = buget minus realizat; procent = realizat / buget * 100. Sub 80% favorabil, 80–100% atenție, peste 100% depășire. La buget zero, procent nedefinit (nu 0% fals); realizat pozitiv = depășire fără plan. Venit favorabil când realizat >= plan; profit simplu = venituri minus cheltuieli.
+- Tratament provizoriu pentru etapa 1: bugetul și alocările în RON, demo cu TVA 0 și baza brută. Tratamentul TVA (net/brut) și cursul valutar trebuie confirmate înainte de modulul de facturi. Nu pretinde suport valutar încă.
+
+## Design
+- Fundal #F8FAFC, carduri albe, radius 12px, umbră discretă; Inter, tabular-nums, spațiu alb, contrast accesibil, icon + text la stări, ținte >=44px. Culoare semantică: Buget #CBD5E1, Realizat #1E3A8A, Venituri/favorabil #16A34A, Cheltuieli #EA580C, Atenție #CA8A04, Depășire #DC2626. Pentru text mic sunt permise nuanțe mai închise doar pentru contrast; graficele folosesc culorile exacte.
+- Fără pie/3D/animații lungi; maximum 5 culori, 2–3 linii, stroke 2–3px, axe clare, puține grile. Top 6 + Altele. Nu adăuga widgeturi decorative sau pagini.
+- Selectoare globale An/Lună în topbar; desktop sidebar; mobil 4 iconuri, numai KPI + un grafic, tabele ca carduri.
+- Panou: alertă doar pentru depășiri; exact 5 KPI (Venituri realizate, Cheltuieli realizate, Profit, % buget cheltuieli folosit, Sold rămas), comparație plan și săgeată; coloane grupate 12 luni, toggle Cheltuieli/Venituri/Ambele și profit cumulat; bare categorii Top 6 + Altele, Top 5 depășiri; max 5 facturi scadente în 14 zile. Pe mobil ascunde graficele secundare și facturile.
+- Buget: Editare plan / Plan vs Realizat. Grilă 12 luni, grupuri pliabile cu total, coloană categorie fixă, Tab, editare directă, Copiază din anul trecut, Import CSV, Distribuie uniform, Salvează. Comparare: Buget | Realizat | Diferență lei | Diferență % | Stare; drawer cu facturi.
+- Facturi: Data, Furnizor, Nr. factură, Categorie, Total, Plătit, Stare; o bară de filtre, chipuri, 3 totaluri, 25/pagină, sortare vizibilă; 3 pași Date factură → Linii → Distribuție pe luni și atașament; drawer impact live. Venituri în verde, opțiune recurent lunar, mini grafic plan vs realizat.
+- Rapoarte: exact 6 carduri: Buget vs Realizat lunar, Venituri vs Cheltuieli, Cheltuieli pe categorii, Cheltuieli pe furnizori, Departamente și centre de cost, Explicația abaterii (waterfall). Filtre, grafic, tabel, export Excel/PDF. Clasamentele Top 10 funcționale rămân în rapoarte, nu widgeturi noi.
+- Interfață și validări în română, skeleton, empty state cu acțiune reală, toast la salvare, fără dark mode sau fotografii decorative.
+
+## Verificare și lucru etapizat
+- Exact șapte etape, fără trecerea la următoarea fără aprobare explicită. Commit-uri mici, criterii verificabile, rezultate și blocaje documentate.
+- Înainte de aprobare: build Vite, test suite, migrare, capturi desktop/mobil și verificare a accesibilității și calculelor. Nu prezenta codul publicat drept runtime verificat.
+- DemoSeeder se rulează explicit numai local/testing, date pe 12 luni, cont demonstrativ niciodată în producție. Nu afișa valori fictive în producție.
+- Teste obligatorii: izolare companii, FK între companii, varianță, praguri, buget zero, rotunjire, perioade, statusuri, soft deletes și lipsa dublării.

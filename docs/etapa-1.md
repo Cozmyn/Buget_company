@@ -1,5 +1,5 @@
-# Etapa 1 — fundație
-Laravel 12, PHP >=8.2, MySQL, Fortify, Blade, Livewire 3, Tailwind 4, ApexCharts și Inter local. Fortify a fost ales în loc de Breeze, ambele fiind permise de specificații.
+# Etapa 1 — revizuită
+Fundație Laravel 12/Livewire/Fortify, shell responsive și 7 pagini independente. CompanyContext, BelongsToCompany, membership, Period, schema financiară minimală, calculul cheltuielilor din alocările facturilor, teste și DemoSeeder explicit.
  
 ## Instalare pentru verificare
 ```sh
@@ -10,15 +10,16 @@ php artisan key:generate
 php artisan migrate
 npm install
 npm run build
+vendor/bin/phpunit
+# strict APP_ENV=local:
+php artisan db:seed --class=DemoSeeder
 php artisan serve
 ```
-Pentru cPanel, document root trebuie să indice public/. Folosiți APP_ENV=production, APP_DEBUG=false și HTTPS. Nu publicați .env. Nu instalați etapa 1 în producție: izolarea companiilor și rolurile se implementează în etapa 2. Toate modulele financiare sunt momentan stări goale explicite, fără date fictive. Selectorul an/lună persistă în sesiune. Nu este necesar Redis sau un worker.
+Cont demo: demo@example.test / Demo-Local-2026!. Nu creați acest cont în producție. Seed-ul conține 12 luni de cheltuieli și bugete, fără venituri realizate deoarece modulul de venituri vine ulterior. Pentru cPanel document root public/, HTTPS, APP_DEBUG=false și APP_ENV=production. Nu publicați .env. Nu instalați versiunea intermediară în producție: politicile complete, nomenclatoarele și modulele financiare nu sunt încă implementate.
  
-## Criterii de verificare
-- Înregistrare, autentificare, deconectare, limitare încercări.
-- Toate cele șapte rute protejate de autentificare.
-- An/lună persistente între secțiuni.
-- Navigare mobilă cu patru iconuri și acces la celelalte secțiuni prin Meniu.
-- Inter, culori semantice, carduri 12px, cifre tabulare.
-- ApexCharts configurat; graficele financiare reale vin la etapele 5–6.
-- Verificări de build, runtime și capturi necesare înainte de aprobarea finală a etapei.
+## Decizii și limite
+Company_users este sursa unică a apartenenței. Fiecare înregistrare publică creează o companie nouă cu un admin; nu poate revendica o companie existentă. Conturile vechi fără membership nu primesc acces automat. În etapa 2 se completează administrarea utilizatorilor și politicile rolurilor.
+ 
+Categoriile, furnizorii și dimensiunile au schema minimă înainte de UI; CRUD, toate categoriile implicite, factory-urile, auditul și celelalte tabele rămân în etapa 2. Alocările pe luni sunt în RON; regulile TVA/curs și tranzacția de reconciliere total factură/total linii/alocări sunt în etapa 4. Calculele curente acoperă facturile de cumpărare, nu cheltuielile manuale sau veniturile. Nu rulați build/teste în producție.
+ 
+Criterii obligatorii de acceptare: verificare runtime, build Vite, migrare MySQL, test suite, capturi desktop/mobil; vezi [REGULI.md](REGULI.md). Dacă mediul nu le permite, etapa rămâne nevalidată.
