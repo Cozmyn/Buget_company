@@ -49,6 +49,7 @@ jobs:
         run: |
           npm run build
           php artisan view:cache
+          find storage/framework/views -name '*.php' -print0 | xargs -0 -r -n1 php -l
       - name: PHPUnit SQLite
         run: vendor/bin/phpunit
       - name: PHPUnit MySQL
@@ -78,6 +79,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage2-screenshots
+          name: stage3-screenshots
           path: artifacts/screenshots/
           if-no-files-found: warn

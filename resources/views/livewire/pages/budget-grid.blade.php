@@ -54,7 +54,7 @@
                     <button class="secondary-button action-button" type="button" wire:click="openImport" @disabled(!$editable)><x-icon name="file-up"/>Import CSV</button>
                     <button class="secondary-button action-button" type="button" wire:click="openDistribution" @disabled(!$editable)><x-icon name="split"/>Distribuie uniform</button>
                     @if($period->month && $loadedYear===$period->year && $editable)
-                        @php($monthClosed=in_array($period->month,$closed,true))
+                        @php $monthClosed=in_array($period->month,$closed,true); @endphp
                         <button class="secondary-button action-button" type="button" wire:click="changeMonthLock({{ $monthClosed?'false':'true' }})" wire:confirm="{{ $monthClosed?'Redeschizi luna pentru întreaga companie?':'Închizi luna pentru întreaga companie, inclusiv toate departamentele și centrele de cost?' }}"><x-icon :name="$monthClosed?'lock-open':'lock'"/>{{ $monthClosed?'Redeschide':'Închide' }} {{ $months[$period->month-1] }}</button>
                     @endif
                     <div class="budget-save-actions">
@@ -69,11 +69,12 @@
                 <div class="budget-grid-scroll" tabindex="0" role="region" aria-label="Grila bugetară cu 12 luni">
                     <table class="budget-edit-table">
                         <thead><tr><th scope="col" class="budget-sticky">Categorie</th>@foreach($months as $i=>$month)<th scope="col" @class(['month-selected'=>$period->month===$i+1,'month-closed'=>in_array($i+1,$closed,true)])>{{ $month }}@if(in_array($i+1,$closed,true))<x-icon name="lock" title="Lună închisă"/>@endif</th>@endforeach<th scope="col" class="budget-total-column">Total anual</th></tr></thead>
+                        @php $anyPlan=collect($cells)->contains(fn($row)=>count(array_filter($row))>0); @endphp
                         @foreach($groups as $g)
                             @php
                                 $expanded=collect($g['rows'])->contains(fn($row)=>count(array_filter($cells[$row['key']]??[]))>0);
                             @endphp
-                            <tbody wire:key="grid-{{ $loadedYear }}-{{ $kind }}-{{ $departmentId }}-{{ $centerId }}-{{ $g['id'] }}" x-data="{open:{{ $expanded||$loop->first?'true':'false' }}}">
+                            <tbody wire:key="grid-{{ $loadedYear }}-{{ $kind }}-{{ $departmentId }}-{{ $centerId }}-{{ $g['id'] }}" x-data="{open:{{ $expanded||(!$anyPlan&&$loop->first)?'true':'false' }}}">
                                 <tr class="budget-group-row"><th scope="row" class="budget-sticky"><button type="button" class="budget-group-button" @click="open=!open" :aria-expanded="open.toString()"><span x-show="open"><x-icon name="chevron-down"/></span><span x-cloak x-show="!open"><x-icon name="chevron-right"/></span><span>{{ $g['name'] }}</span></button></th>
                                 @foreach(range(1,12) as $month)<td data-month="{{ $months[$month-1] }}" wire:ignore data-group-total="{{ $g['id'] }}:{{ $month }}">—</td>@endforeach
                                 <td class="budget-total-column" wire:ignore data-group-total="{{ $g['id'] }}:annual">—</td></tr>
@@ -81,7 +82,7 @@
                                     <tr x-show="open" class="budget-data-row" wire:key="grid-row-{{ $loadedYear }}-{{ $kind }}-{{ $departmentId }}-{{ $centerId }}-{{ $row['key'] }}">
                                         <th scope="row" class="budget-sticky"><span>{{ $row['name'] }}</span>@if(!$row['active'])<small>Inactivă</small>@endif</th>
                                         @foreach(range(1,12) as $month)
-                                            @php($locked=!$editable||!$row['active']||in_array($month,$closed,true))
+                                            @php $locked=!$editable||!$row['active']||in_array($month,$closed,true); @endphp
                                             <td data-month="{{ $months[$month-1] }}" @class(['month-selected'=>$period->month===$month,'month-closed'=>in_array($month,$closed,true)])>
                                                 <input type="text" inputmode="decimal" maxlength="24" autocomplete="off" placeholder="0,00" wire:model="cells.{{ $row['key'] }}.{{ $month }}" data-budget-cell data-group="{{ $g['id'] }}" data-row="{{ $row['key'] }}" data-month-index="{{ $month }}" aria-label="{{ $row['name'] }} {{ $months[$month-1] }}" @disabled($locked)>
                                             </td>
@@ -100,7 +101,7 @@
     @else
         <section class="card budget-compare-card">
             <div class="budget-editor-heading"><div><h2>Plan vs Realizat</h2><p>{{ $kind==='expense'?'Cheltuieli':'Venituri' }} · {{ $period->month?$months[$period->month-1].' '.$period->year:'Tot anul '.$period->year }} · RON</p></div><span class="filter-chip">{{ $kind==='expense'?'Facturi finalizate':'Venituri recunoscute' }}</span></div>
-            <div class="budget-grid-note"><x-icon name="info"/> Diferența = realizat minus buget. Selectează o categorie pentru documentele care compun realizatul. @if($kind==='expense')Cheltuielile manuale se conectează în etapa 4.@endif</div>
+            <div class="budget-grid-note"><x-icon name="info"/> Diferența = realizat minus buget. Selectează o categorie pentru documentele care compun realizatul. @if($kind==='expense')Cheltuielile manuale se conectează în etapa 4. @endif</div>
             @if(!$comparison['groups'])
                 <div class="empty-state"><x-icon name="chart-no-axes-combined"/><h3>Nu există date pentru perioada selectată.</h3><p>Schimbă filtrele sau adaugă valori în planul bugetar.</p>@if($admin)<button type="button" class="primary-button" wire:click="setMode('edit')">Editează planul</button>@endif</div>
             @else
@@ -138,7 +139,18 @@
         <div class="editor-backdrop" wire:click.self="closeDistribution"><section class="editor-panel" role="dialog" aria-modal="true" aria-labelledby="distribution-title" x-data x-trap.inert.noscroll="true" @keydown.escape.window="$wire.closeDistribution()">
             <header class="editor-heading"><div><h2 id="distribution-title">Distribuie uniform</h2><p>Repartizare exactă pe lunile deschise.</p></div><button type="button" class="icon-button" wire:click="closeDistribution" aria-label="Închide"><x-icon name="x"/></button></header>
             <form class="admin-form" wire:submit="distribute">
-                <label>Categorie<select wire:model="distributionCategory" required><option value="">Alege categoria</option>@foreach($groups as $group)<optgroup label="{{ $group['name'] }}">@foreach($group['rows'] as $row)@if($row['active'])<option value="{{ $row['key'] }}">{{ $row['name'] }}</option>@endif @endforeach</optgroup>@endforeach</select></label>
+                <label>Categorie<select wire:model="distributionCategory" required>
+                    <option value="">Alege categoria</option>
+                    @foreach($groups as $group)
+                        <optgroup label="{{ $group['name'] }}">
+                            @foreach($group['rows'] as $row)
+                                @if($row['active'])
+                                    <option value="{{ $row['key'] }}">{{ $row['name'] }}</option>
+                                @endif
+                            @endforeach
+                        </optgroup>
+                    @endforeach
+                </select></label>
                 <label>Total anual (lei)<input type="text" inputmode="decimal" maxlength="24" wire:model="annualAmount" required placeholder="12000,00"></label>
                 <p class="field-help">Lunile închise își păstrează valorile. Restul totalului anual este împărțit în bani întregi, cu diferențele de un ban distribuite primelor luni deschise.</p>
                 @error('budget')<p role="alert" class="error">{{ $message }}</p>@enderror

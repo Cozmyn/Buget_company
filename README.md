@@ -3,7 +3,7 @@
 Control bugetar intern pentru firme. Laravel 12 + Livewire + Tailwind + ApexCharts.
 
 ## Stadiu
-Etapa 2: schema de business completată, nomenclatoare, setări companie, roluri și audit. Modulele financiare se construiesc etapizat; versiunea intermediară nu este pentru producție.
+Etapa 3: editor anual de buget, copiere, import CSV, distribuție, luni închise și comparație Plan vs Realizat. Versiunea intermediară nu este pentru producție.
 
 ## Pornire locală
 Necesită PHP 8.2+, Composer 2, MySQL și Node.js 20.19+ sau 22.
@@ -22,3 +22,5 @@ Consultați [documentația etapei 1](docs/etapa-1.md).
 Reguli permanente: [docs/REGULI.md](docs/REGULI.md).
 
 [Documentația etapei 2](docs/etapa-2.md).
+
+[Documentația etapei 3](docs/etapa-3.md).
