@@ -33,14 +33,15 @@ final class IncomeLedger
     public function data(Period $period,array $filters,string $sort,string $direction): array {
         $q=$this->query($period,$filters);$basis=app(StatisticalBasis::class);$recognition=app(IncomeRecognition::class);
         $column=$recognition->dateColumn();
-        $totals=['actual'=>0,'received'=>0,'outstanding'=>0];
-        foreach((clone $q)->whereIn('status',IncomeRecognition::REALIZED_STATUSES)->cursor() as $row){
-            $sign=$row->document_type==='storno'?-1:1;
-            $value=$sign*$basis->amount($row->amount_minor,$row->tax_minor);
-            if($row->{$column}!==null)$totals['actual']=MinorMoney::signedTotal($totals['actual']+$value);
-            $key=$row->received_date?'received':'outstanding';
-            $totals[$key]=MinorMoney::signedTotal($totals[$key]+$sign*$row->amount_minor);
-        }
+        $signed=$basis->signedSql('incomes');
+        $gross=\App\Domain\Finance\DocumentType::signedAmountSql('incomes.amount_minor','incomes.document_type');
+        // One aggregate, using the same scoped register selection as pagination.
+        // Remove the partner select before aggregation.
+        $sums=(clone $q)->whereIn('incomes.status',IncomeRecognition::REALIZED_STATUSES)->select([])
+            ->selectRaw("COALESCE(SUM(CASE WHEN incomes.$column IS NOT NULL THEN $signed ELSE 0 END),0) as actual")
+            ->selectRaw("COALESCE(SUM(CASE WHEN incomes.received_date IS NOT NULL THEN $gross ELSE 0 END),0) as received")
+            ->selectRaw("COALESCE(SUM(CASE WHEN incomes.received_date IS NULL THEN $gross ELSE 0 END),0) as outstanding")->toBase()->first();
+        $totals=['actual'=>MinorMoney::signedTotal($sums->actual),'received'=>MinorMoney::signedTotal($sums->received),'outstanding'=>MinorMoney::signedTotal($sums->outstanding)];
         $columns=['date'=>'date','partner'=>'partner','number'=>'invoice_number','description'=>'description','amount'=>'amount_minor','status'=>'status'];
         $records=$q->orderBy($columns[$sort]??'date',$direction==='asc'?'asc':'desc')->orderByDesc('incomes.id')->paginate(25);
         $categoryNames=IncomeCategory::pluck('name','id');

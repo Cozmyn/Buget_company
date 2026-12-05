@@ -71,7 +71,10 @@ final class IncomeWriter
             $data=$this->prepare($input);
             if($data['invoice_number']!==null&&Income::withTrashed()->where('source','invoice')->where('invoice_number',$data['invoice_number'])->when($id!==null,fn($q)=>$q->where('id','<>',$id))->exists())
                 $this->fail('Numărul facturii de vânzare există deja în companie.');
-            if($record->recurrence_source_id&&$data['recurring_monthly'])$this->fail('Un draft generat nu poate deveni o a doua sursă recurentă.');
+            if($record->recurrence_source_id){
+                if($data['recurring_monthly']||$data['document_type']!=='normal')$this->fail('Un draft generat nu poate deveni o sursă recurentă sau storno.');
+                if(substr($data['date'],0,7)!==$record->recurrence_month->format('Y-m'))$this->fail('Data documentului generat trebuie să rămână în luna apariției.');
+            }
             if($data['document_type']==='storno'){
                 $original=Income::where('document_type','normal')->whereIn('status',IncomeRecognition::REALIZED_STATUSES)->find($data['original_income_id']);
                 if(!$original||$original->id===$id)$this->fail('Alege un venit normal, finalizat, din companie.');
@@ -126,14 +129,14 @@ final class IncomeWriter
         $this->transaction(function(array &$paths)use($id){
             $r=$this->scoped($id);
             if($r->status!=='draft')$this->fail('Numai drafturile pot fi șterse fizic.');
-            if(Income::withTrashed()->where('original_income_id',$id)->orWhere('recurrence_source_id',$id)->exists())$this->fail('Draftul are referințe și nu poate fi eliminat.');
+            if(Income::withTrashed()->where(fn($q)=>$q->where('original_income_id',$id)->orWhere('recurrence_source_id',$id))->exists())$this->fail('Draftul are referințe și nu poate fi eliminat.');
             app(AuditTrail::class)->record('incomes',$id,'deleted',['discarded_draft'=>$r->only(['description','source','invoice_number','amount_minor','tax_minor','date','recurrence_source_id','recurrence_month'])],[]);
             $path=$r->attachment_path;$company=(int)$r->company_id;$r->forceDelete();
             app(OrphanDocuments::class)->afterCommit($company,$path);
         });
     }
     public function stopRecurrence(int $id): void {
-        $this->transaction(function(array &$paths)use($id){$r=$this->scoped($id);$r->update(['recurring_monthly'=>false]);});
+        $this->transaction(function(array &$paths)use($id){$r=$this->scoped($id);if(!$r->recurring_monthly)$this->fail('Venitul nu are o recurență activă.');$r->update(['recurring_monthly'=>false]);});
     }
     /** Explicit generation: never create realized income, invented invoice numbers or receipts. */
     public function generate(int $id,Period $period): Income {

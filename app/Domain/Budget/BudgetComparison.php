@@ -41,14 +41,6 @@ final class BudgetComparison
         return $map;
     }
 
-    private function incomeActual(Period $period,?int $department,?int $center): array {
-        $signed=app(\App\Domain\Finance\StatisticalBasis::class)->signedSql('incomes');
-        $rows=$this->incomeQuery($period,$department,$center)->selectRaw('incomes.income_category_id as category_id, SUM('.$signed.') as amount')
-            ->groupBy('incomes.income_category_id')->toBase()->get();
-        $map=[]; foreach($rows as $r) $map[(int)$r->category_id]=MinorMoney::signedTotal($r->amount);
-        return $map;
-    }
-
     public static function metrics(string $kind,int $planned,int $actual): array {
         $difference=MinorMoney::subtract($actual,$planned);
         $utilization=$planned===0?null:round($actual/$planned*100,2);
@@ -61,8 +53,12 @@ final class BudgetComparison
     public function forPeriod(Period $period,string $kind,?int $department=null,?int $center=null): array {
         $model=$this->categoryModel($kind);
         $this->checkDimensions($department,$center);
-        $planned=$this->planned($period,$kind,$department,$center);
-        $actual=$kind==='expense'?app(ExpenseVarianceQuery::class)->byCategory($period,$department,$center):$this->incomeActual($period,$department,$center);
+        if($kind==='income'){
+            ['planned'=>$planned,'actual'=>$actual]=app(\App\Domain\Income\IncomeStatistics::class)->byCategory($period,$department,$center);
+        }else{
+            $planned=$this->planned($period,$kind,$department,$center);
+            $actual=app(ExpenseVarianceQuery::class)->byCategory($period,$department,$center);
+        }
         $categories=$model::orderBy('name')->get()->keyBy('id');
         $groups=[]; $totalPlan=0; $totalActual=0;
         foreach($categories as $id=>$category) {

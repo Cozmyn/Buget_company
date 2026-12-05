@@ -29,6 +29,16 @@ final class IncomeStatistics
         return BudgetComparison::metrics('income',MinorMoney::total($this->planned($period,$department,$center,$category)->sum('budget_lines.amount_minor')),
             MinorMoney::signedTotal($this->actualQuery($period,$department,$center,$category)->sum(DB::raw($signed))));
     }
+    public function byCategory(Period $period,?int $department=null,?int $center=null): array {
+        $p=$this->planned($period,$department,$center,null)->selectRaw('budget_lines.income_category_id as category,SUM(budget_lines.amount_minor) as amount')
+            ->groupBy('budget_lines.income_category_id')->toBase()->get();
+        $a=$this->actualQuery($period,$department,$center)->selectRaw('incomes.income_category_id as category,SUM('.app(StatisticalBasis::class)->signedSql('incomes').') as amount')
+            ->groupBy('incomes.income_category_id')->toBase()->get();
+        $planned=[];$actual=[];
+        foreach($p as $r)$planned[(int)$r->category]=MinorMoney::total($r->amount);
+        foreach($a as $r)$actual[(int)$r->category]=MinorMoney::signedTotal($r->amount);
+        return compact('planned','actual');
+    }
     public function monthly(int $year,?int $department=null,?int $center=null,?int $category=null): array {
         $period=new Period($year);
         $p=$this->planned($period,$department,$center,$category)->selectRaw('budget_lines.month as m,SUM(budget_lines.amount_minor) as amount')->groupBy('budget_lines.month')->pluck('amount','m');
