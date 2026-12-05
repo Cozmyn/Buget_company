@@ -270,6 +270,7 @@ try {
     await revenue.getByLabel('Total brut RON',{exact:true}).fill('1190,00');
     await revenue.getByLabel('TVA inclus RON',{exact:true}).fill('190,00');
     await revenue.locator('input[type=checkbox]').first().check();
+    await revenue.locator('.finance-summary').getByText('1.000,00 lei',{exact:true}).waitFor({timeout:15000});
     await revenue.locator('.finance-impact-total').getByText('1.190,00 lei',{exact:true}).waitFor({timeout:15000});
     const revenueUpload=page.waitForResponse(r=>r.url().includes('/livewire/upload-file')&&r.request().method()==='POST',{timeout:15000});
     await revenue.locator('input[type=file]').setInputFiles({name:'venit-test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n')});
@@ -311,6 +312,7 @@ try {
     await manualIncome.getByLabel('Centru de cost linie',{exact:true}).selectOption({label:'Sediu'});
     await manualIncome.getByLabel('Categorie linie',{exact:true}).selectOption({label:'Vânzări servicii'});
     await manualIncome.getByLabel('Total brut RON',{exact:true}).fill('50,00');
+    await manualIncome.locator('.finance-impact-total').getByText('50,00 lei',{exact:true}).waitFor({timeout:15000});
     await manualIncome.getByRole('button',{name:'Salvează venitul',exact:true}).click();
     await incomeDetail.locator('.finance-detail-heading').getByText('Venit manual '+label,{exact:true}).waitFor();
     await incomeDetail.getByRole('button',{name:'Închide',exact:true}).click();
