@@ -1,0 +1,2 @@
+@props(['title'])
+<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $title }} · Buget Company</title>@vite(['resources/css/app.css','resources/js/app.js'])</head><body><main class="auth-screen"><section class="card auth-card"><div class="brand"><span class="brand-mark"><x-icon name="chart-no-axes-combined"/></span><span>Buget Company<small>Control bugetar</small></span></div>{{ $slot }}</section></main></body></html>
