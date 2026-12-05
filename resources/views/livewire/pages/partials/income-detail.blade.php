@@ -6,10 +6,12 @@
     <div><dt>Total brut</dt><dd>{{ \App\Support\MinorMoney::format($detail->amount_minor) }}</dd></div>
     <div><dt>TVA</dt><dd>{{ \App\Support\MinorMoney::format($detail->tax_minor) }}</dd></div>
     <div><dt>Total net</dt><dd>{{ \App\Support\MinorMoney::format($detail->amount_minor-$detail->tax_minor) }}</dd></div>
-    <div><dt>Data încasării</dt><dd>{{ $detail->received_date?->format('d.m.Y')??'Neîncasat' }}</dd></div>
+    <div><dt>{{ $detail->document_type==='storno'?'Data regularizării':'Data încasării' }}</dt><dd>{{ $detail->received_date?->format('d.m.Y')??($detail->document_type==='storno'?'Neregularizat':'Neîncasat') }}</dd></div>
     <div><dt>Perioadă de recunoaștere</dt><dd>{{ $detail->{$recognitionColumn}?->format('m.Y')??'Nerecunoscut încă' }}</dd></div>
     <div class="finance-impact-total"><dt>Valoare statistică</dt><dd class="income">{{ in_array($detail->status,\App\Domain\Income\IncomeRecognition::REALIZED_STATUSES)&&$detail->{$recognitionColumn}?\App\Support\MinorMoney::format(($detail->document_type==='storno'?-1:1)*app(\App\Domain\Finance\StatisticalBasis::class)->amount($detail->amount_minor,$detail->tax_minor)):'—' }}</dd></div>
 </dl>
+<p class="finance-note" role="status">{{ app(\App\Domain\Income\IncomeRecognition::class)->explanation($detail) }}</p>
+<p class="field-help">Monedă document: RON.</p>
 @if($detail->original_income_id)<p class="field-help">Storno asociat venitului ID {{ $detail->original_income_id }}.</p>@endif
 @if($detail->recurrence_source_id)<p class="field-help">Generat pentru {{ $detail->recurrence_month?->format('m.Y') }} din venitul ID {{ $detail->recurrence_source_id }}.</p>@endif
 @if($detail->attachment_path)<a class="secondary-button action-button" href="{{ route('documents.download',['venit',$detail->id]) }}"><x-icon name="download"/>Descarcă document</a>@endif
@@ -17,20 +19,21 @@
 @if($detail->status==='draft')
     <div class="finance-buttons"><button class="primary-button income-primary" wire:click="editDraft">Editează / finalizează draftul</button><button class="secondary-button" wire:click="discardDraft" wire:confirm="Ștergi definitiv draftul? Auditul rămâne.">Șterge draftul</button></div>
 @elseif(in_array($detail->status,\App\Domain\Income\IncomeRecognition::REALIZED_STATUSES))
-    <section class="finance-detail-section"><h3>Data încasării</h3>
+    <section class="finance-detail-section"><h3>{{ $detail->document_type==='storno'?'Data regularizării (restituire / compensare)':'Data încasării' }}</h3>
         <form class="admin-form finance-line" wire:submit="markReceived">
-            <label>Data încasării<input type="date" wire:model.live="receiptDate" aria-label="Data încasării" required></label>
-            <p class="field-help">Înregistrează doar data efectivă a încasării integrale; nu execută plăți și nu dublează venitul. @if($recognitionColumn==='received_date') Realizatul se mută în luna încasării. @endif</p>
-            <button type="submit" class="primary-button income-primary">Salvează data încasării</button>
-            @if($detail->received_date)<button type="button" class="secondary-button" wire:click="clearReceipt" wire:confirm="Elimini data încasării?">Elimină data încasării</button>@endif
+            <label>{{ $detail->document_type==='storno'?'Data regularizării':'Data încasării' }}<input type="date" wire:model.live="receiptDate" aria-label="{{ $detail->document_type==='storno'?'Data regularizării':'Data încasării' }}" min="{{ $detail->date->toDateString() }}" max="{{ now()->toDateString() }}" required></label>
+            <p class="field-help">{{ $detail->document_type==='storno'?'Înregistrează data restituirii sau compensării efective, nu data facturii originale.':'Înregistrează doar data efectivă a încasării integrale.' }} Data nu poate preceda documentul sau depăși ziua curentă. Nu execută plăți.</p>
+            <button type="submit" class="primary-button income-primary">{{ $detail->document_type==='storno'?'Salvează data regularizării':'Salvează data încasării' }}</button>
+            @if($detail->received_date)<button type="button" class="secondary-button" wire:click="clearReceipt" wire:confirm="Elimini data încasării/regularizării?">{{ $detail->document_type==='storno'?'Elimină data regularizării':'Elimină data încasării' }}</button>@endif
         </form>
     </section>
     @if($detail->recurring_monthly)
         <section class="finance-detail-section"><h3><x-icon name="repeat"/> Recurență lunară</h3>
+            @php $window=app(\App\Domain\Income\RecurrenceWindow::class);$first=$window->firstFor($detail);$last=$window->max(); @endphp
             <form class="admin-form finance-line" wire:submit="generateRecurring">
-                <label>Luna apariției<input type="month" wire:model="recurrenceMonth" aria-label="Luna apariției" required></label>
-                <p class="field-help">Generează un draft unic pentru luna selectată, cu aceleași valori și dimensiuni. Fără număr de factură inventat, încasare sau document copiat.</p>
-                <button type="submit" class="primary-button income-primary">Generează draft lunar</button>
+                <label>Luna apariției<input type="month" wire:model="recurrenceMonth" aria-label="Luna apariției" min="{{ $first }}" max="{{ $last }}" @disabled($first>$last) required></label>
+                <p class="field-help">Generează un draft unic, fără încasare sau document copiat. Fereastra permisă: luna curentă și următoarele două luni ({{ $window->min() }} – {{ $last }}), strict după luna sursei. @if($first>$last) Nu există încă o lună eligibilă pentru această sursă. @endif</p>
+                <button type="submit" class="primary-button income-primary" @disabled($first>$last)>Generează draft lunar</button>
                 <button type="button" class="secondary-button" wire:click="stopRecurrence" wire:confirm="Oprești generarea viitoare? Documentele existente rămân.">Oprește recurența</button>
             </form>
         </section>

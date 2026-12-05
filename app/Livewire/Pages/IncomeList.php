@@ -63,8 +63,8 @@ final class IncomeList extends Workspace
     public function showDetail(int $id): void {
         $record=Income::find($id);abort_unless($record,404);Gate::authorize('view',$record);
         $this->closePanel();$this->panel='detail';$this->detailId=$record->id;
-        $this->receiptDate=$record->received_date?->toDateString()??now()->toDateString();
-        $this->recurrenceMonth=$record->date->copy()->startOfMonth()->addMonth()->format('Y-m');
+        $this->receiptDate=$record->received_date?->toDateString()??($record->date->toDateString()<=now()->toDateString()?now()->toDateString():'');
+        $this->recurrenceMonth=app(\App\Domain\Income\RecurrenceWindow::class)->firstFor($record);
     }
     public function editDraft(): void {
         $this->requirePanel('detail');$r=Income::findOrFail($this->detailId);Gate::authorize('update',$r);

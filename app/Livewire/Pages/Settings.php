@@ -59,6 +59,6 @@ final class Settings extends Workspace
     protected function pageData(): array {
         $service=app(CompanyAdministration::class);
         $admin=Gate::allows('manage-company');
-        return ['canManage'=>$admin,'members'=>$admin?$service->members()->paginate(25):null,'currentCompany'=>$service->current()];
+        return ['canManage'=>$admin,'members'=>$admin?$service->members()->paginate(25):null,'currentCompany'=>$service->current(),'statisticalBasisLocked'=>$service->statisticalBasisLocked()];
     }
 }

@@ -3,7 +3,6 @@ namespace App\Domain\Finance;
 
 use App\Models\Company;
 use App\Support\CompanyContext;
-use Illuminate\Support\Facades\DB;
 
 /** Laravel scoped lifetime: one snapshot per authenticated company per request.
  * Never caches authorization, identity, or an entire model.

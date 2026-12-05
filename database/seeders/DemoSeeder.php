@@ -87,7 +87,7 @@ final class DemoSeeder extends Seeder
                         $actual=intdiv($planned*[96,108,94,102,105,98,111,93,104,101,97,109][$month-1],100);
                         BudgetLine::create([...$dims,'budget_year_id'=>$budget->id,'month'=>$month,'amount_minor'=>$planned]);
                         BudgetLine::create([...$dims,'budget_year_id'=>$previous->id,'month'=>$month,'amount_minor'=>intdiv($planned*94,100)]);
-                        Income::create([...$dims,'customer_id'=>$customer->id,'source'=>'invoice','invoice_number'=>'DEMO-V-'.$category->id.'-'.$month,'date'=>sprintf('%04d-%02d-10',$year,$month),'received_date'=>$month<12?sprintf('%04d-%02d-25',$year,$month):null,'description'=>$categoryName,'amount_minor'=>$actual,'tax_minor'=>0,'status'=>'finalized']);
+                        Income::create([...$dims,'customer_id'=>$customer->id,'source'=>'invoice','invoice_number'=>'DEMO-V-'.$category->id.'-'.$month,'date'=>sprintf('%04d-%02d-10',$year,$month),'received_date'=>$month<12&&sprintf('%04d-%02d-25',$year,$month)<=now()->toDateString()?sprintf('%04d-%02d-25',$year,$month):null,'description'=>$categoryName,'amount_minor'=>$actual,'tax_minor'=>0,'status'=>'finalized']);
                     }
                 }
             } finally { Auth::forgetGuards(); }

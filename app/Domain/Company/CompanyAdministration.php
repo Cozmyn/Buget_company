@@ -14,6 +14,13 @@ final class CompanyAdministration
     public function current(): Company {
         return Company::findOrFail(app(CompanyContext::class)->requireId());
     }
+    /** Existing plans/documents, including cancelled and soft-deleted history, fix the basis. */
+    public function statisticalBasisLocked(): bool {
+        app(CompanyContext::class)->requireId();
+        foreach([\App\Models\BudgetLine::class,\App\Models\Income::class,\App\Models\Expense::class,\App\Models\Invoice::class] as $model)
+            if($model::withTrashed()->exists())return true;
+        return false;
+    }
     public function members() {
         Gate::authorize('manage-company');
         return DB::table('company_users')->join('users','users.id','=','company_users.user_id')
@@ -27,6 +34,8 @@ final class CompanyAdministration
         DB::transaction(function() use($data){
             $company=Company::whereKey(app(CompanyContext::class)->requireId())->lockForUpdate()->firstOrFail();
             Gate::authorize('manage-company');
+            if(isset($data['statistical_basis'])&&$data['statistical_basis']!==$company->statistical_basis&&$this->statisticalBasisLocked())
+                throw ValidationException::withMessages(['company.statistical_basis'=>'Baza TVA este blocată: compania are un plan salvat sau documente financiare. Schimbarea ar face planul și istoricul necomparabile.']);
             $before=$company->only(array_keys($data));
             $company->fill($data)->save();
             app(AuditTrail::class)->record('companies',$company->id,'updated',$before,$company->only(array_keys($data)));

@@ -243,8 +243,8 @@ final class FinancialWriter extends \App\Domain\Finance\FinancialWriteService
     }
     public function saveExpense(?int $id,array $input,?UploadedFile $file=null,bool $removeAttachment=false): Expense {
         return $this->transaction(function(array &$paths) use($id,$input,$file,$removeAttachment){
-            $record=$id!==null?Expense::find($id):new Expense;abort_unless($record,404);
-            if($id!==null){Gate::authorize('update',$record);if($record->status!=='draft') $this->fail('Doar cheltuielile draft pot fi editate.');}
+            $record=$id!==null?$this->scopedRecord(Expense::class,$id):new Expense;
+            if($id!==null&&$record->status!=='draft')$this->fail('Doar cheltuielile draft pot fi editate.');
             $v=Validator::make($input,['date'=>'required|date_format:Y-m-d','period'=>['required','regex:/^(20[0-9]{2}|2100)-(0[1-9]|1[0-2])$/'],'description'=>'required|string|max:255',
                 'supplier_id'=>'nullable|integer|min:1','amount'=>'required','tax'=>'nullable','status'=>'required|in:draft,finalized','document_type'=>'required|in:normal,storno','original_expense_id'=>'nullable|integer|min:1',
                 'department_id'=>'required|integer','cost_center_id'=>'required|integer','expense_category_id'=>'required|integer'])->validate();
