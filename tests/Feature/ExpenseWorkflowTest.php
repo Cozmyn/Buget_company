@@ -19,7 +19,7 @@ final class ExpenseWorkflowTest extends TestCase
 {
     use RefreshDatabase;
     private function admin(string $email='admin@example.test'): User {
-        $u=app(CreateNewUser::class)->create(['name'=>'Admin','company_name'=>$email,'email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);
+        $u=app(CreateNewUser::class)->create(['name'=>'Admin','company_name'=>$email,'statistical_basis'=>'gross','email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);
         $this->actingAs($u);return $u;
     }
     private function fixture(): array {

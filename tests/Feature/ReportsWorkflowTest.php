@@ -22,7 +22,7 @@ final class ReportsWorkflowTest extends TestCase
     use RefreshDatabase;
     protected function setUp(): void {parent::setUp();$this->travelTo(\Illuminate\Support\Carbon::parse('2026-06-15 12:00:00'));}
     private function fixture(string $email='reports@example.test'): array {
-        $u=app(CreateNewUser::class)->create(['name'=>'Administrator','company_name'=>$email,'email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);$this->actingAs($u);
+        $u=app(CreateNewUser::class)->create(['name'=>'Administrator','company_name'=>$email,'statistical_basis'=>'gross','email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);$this->actingAs($u);
         $d=Department::create(['name'=>'Raport test']);$c=CostCenter::create(['name'=>'Cost test','department_id'=>$d->id]);
         $cat=ExpenseCategory::where('name','Chirie birou')->firstOrFail();
         $other=ExpenseCategory::where('name','Combustibil')->firstOrFail();
@@ -93,6 +93,7 @@ final class ReportsWorkflowTest extends TestCase
         $this->assertCount(5,$due);$this->assertSame('DUE-1',$due[0]['number']);$this->assertSame('DUE-5',$due[4]['number']);
     }
     public function test_exports_are_real_files_and_use_exact_rows_and_safe_strings(): void {
+        config(['exports.user_per_minute'=>100,'exports.company_per_minute'=>100]);
         $f=$this->fixture();$data=app(ExportDataset::class)->build('suppliers',new Period(2026,3),[]);
         $book=app(ReportExporter::class)->workbook($data);
         $this->assertCount(2,$book->getAllSheets());

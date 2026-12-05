@@ -28,7 +28,7 @@ final class DashboardData
             $series[]=['name'=>'Venituri realizate','type'=>'column','data'=>array_column($incomes,'actual')];$colors[]='#16A34A';
         }
         $series[]=['name'=>'Profit cumulat','type'=>'line','data'=>$cumulative];$colors[]='#1E3A8A';
-        $chart=['type'=>'line','categories'=>ReportEngine::MONTHS,'series'=>$series,'colors'=>$colors,'month'=>$period->month];
+        $chart=['type'=>'line','categories'=>ReportEngine::MONTHS,'series'=>$series,'colors'=>$colors,'month'=>$period->month,'cumulativeAxis'=>true];
         $categoryRows=$engine->expenseCategories($period);
         $top=ReportEngine::topSix(array_values(array_filter($categoryRows,fn($r)=>$r['actual']!==0)));
         $overruns=array_values(array_filter($categoryRows,fn($r)=>$r['difference']>0));

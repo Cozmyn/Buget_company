@@ -18,7 +18,7 @@ final class StageTwoAdministrationTest extends TestCase
 {
     use RefreshDatabase;
     private function admin(string $email): User {
-        $user=app(CreateNewUser::class)->create(['name'=>'Administrator','company_name'=>$email,'email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);
+        $user=app(CreateNewUser::class)->create(['name'=>'Administrator','company_name'=>$email,'statistical_basis'=>'gross','email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);
         $this->actingAs($user);
         return $user;
     }

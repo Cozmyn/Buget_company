@@ -15,8 +15,9 @@ class WorkspaceTest extends TestCase {
     }
     public function test_registration_creates_private_company_and_pages_are_accessible(): void {
         $this->withoutVite();
-        $this->post('/register',['name'=>'Test Utilizator','company_name'=>'Firma test','email'=>'test@example.com','password'=>'ParolaDeTest123!','password_confirmation'=>'ParolaDeTest123!'])->assertRedirect('/panou-general');
+        $this->post('/register',['name'=>'Test Utilizator','company_name'=>'Firma test','statistical_basis'=>'net','email'=>'test@example.com','password'=>'ParolaDeTest123!','password_confirmation'=>'ParolaDeTest123!'])->assertRedirect('/panou-general');
         $this->assertAuthenticated();
+        $this->assertDatabaseHas('companies',['name'=>'Firma test','statistical_basis'=>'net']);
         $this->assertDatabaseHas('company_users',['user_id'=>auth()->id(),'role'=>'admin']);
         foreach(array_keys(Workspace::SECTIONS) as $section) $this->get('/'.$section)->assertOk();
     }

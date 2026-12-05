@@ -106,14 +106,21 @@ window.financialChart = function(data, height=330) {
   const axis=new Intl.NumberFormat('ro-RO',{notation:'compact',maximumFractionDigits:1});
   const money=new Intl.NumberFormat('ro-RO',{minimumFractionDigits:2,maximumFractionDigits:2});
   const fmt=v=>money.format(v/100)+' lei';
-  const short=s=>String(s).length>34?String(s).slice(0,32)+'…':String(s);
+  const short=s=>String(s).length>30?String(s).slice(0,28)+'…':String(s);
+  const leaf=s=>short(String(s).split(' / ').at(-1));
   // Never insert database-controlled labels directly into tooltip HTML.
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   return {
     init(){
       const horizontal=!!data.horizontal;
       const waterfall=data.type==='waterfall';
-      const series=waterfall?[{name:'Abatere',data:data.steps.map(s=>({x:s.name,y:[Math.min(s.from,s.to),Math.max(s.from,s.to)],fillColor:s.color}))}]:data.series;
+      const series=waterfall?[{name:'Abatere',data:data.steps.map(s=>({x:s.name,y:[Math.min(s.from,s.to),Math.max(s.from,s.to)],fillColor:s.color}))}]:horizontal?data.series.map(s=>({...s,data:s.data.map((v,i)=>({x:data.categories[i],y:v}))})):data.series;
+      const dual=!!data.cumulativeAxis;
+      const axisLabels={formatter:v=>axis.format(Number(v)/100)};
+      const valueAxes=dual?[
+        {seriesName:data.series.filter(s=>s.type!=='line').map(s=>s.name),title:{text:'Lunar (lei)'},labels:axisLabels,forceNiceScale:true},
+        {seriesName:'Profit cumulat',opposite:true,title:{text:'Cumulat (lei)'},labels:axisLabels,forceNiceScale:true}
+      ]:{title:{text:'Lei'},labels:axisLabels};
       chart=new ApexCharts(this.$refs.plot,{
         ...window.budgetChartOptions,
         chart:{...window.budgetChartOptions.chart,type:waterfall?'rangeBar':data.type,height:height,stacked:false,parentHeightOffset:0},
@@ -122,18 +129,18 @@ window.financialChart = function(data, height=330) {
         plotOptions:{bar:{horizontal,columnWidth:'68%',barHeight:'65%',borderRadius:3,rangeBarGroupRows:false}},
         stroke:{width:waterfall?0:data.series.map(s=>s.type==='line'?2.5:0),curve:'straight'},
         markers:{size:0},
-        xaxis:horizontal?{labels:{formatter:v=>axis.format(Number(v)/100)},title:{text:'Lei'},axisBorder:{show:false}}:{
+        xaxis:horizontal?{categories:data.categories,labels:axisLabels,title:{text:'Lei'},axisBorder:{show:false}}:{
           ...(waterfall?{}:{categories:data.categories}),
-          labels:{rotate:-35,rotateAlways:waterfall,trim:true,hideOverlappingLabels:true,formatter:v=>short(v)},axisBorder:{show:false},axisTicks:{show:false}
+          labels:{rotate:-35,rotateAlways:waterfall,trim:true,hideOverlappingLabels:true,formatter:v=>waterfall?leaf(v):short(v)},axisBorder:{show:false},axisTicks:{show:false}
         },
-        yaxis:horizontal?{labels:{maxWidth:180,formatter:v=>short(v)}}:{title:{text:'Lei'},labels:{formatter:v=>axis.format(v/100)}},
+        yaxis:horizontal?{labels:{maxWidth:180,formatter:v=>leaf(v)}}:valueAxes,
         tooltip:waterfall?{shared:false,intersect:true,custom:({dataPointIndex})=>{
           const s=data.steps[dataPointIndex];
           if(!s)return '';
           return '<div class="waterfall-tooltip"><strong>'+esc(s.name)+'</strong><div>Valoare: '+esc(fmt(s.delta))+'</div><div>De la '+esc(fmt(s.from))+' la '+esc(fmt(s.to))+'</div></div>';
         }}:{shared:!horizontal,intersect:horizontal,y:{formatter:fmt},x:{formatter:(_,opts)=>esc(data.categories[opts?.dataPointIndex]??'')}},
         annotations:data.month&&!waterfall&&!horizontal?{xaxis:[{x:data.categories[data.month-1],borderColor:'#1E3A8A',label:{text:'Luna selectată',style:{background:'#1E3A8A',color:'#fff'}}}]}:{},
-        responsive:[{breakpoint:767,options:{chart:{height:Math.min(height,300)},xaxis:{labels:{rotate:-45,rotateAlways:true}},yaxis:horizontal?{labels:{maxWidth:105}}:{labels:{formatter:v=>axis.format(v/100)}}}}]
+        responsive:[{breakpoint:767,options:{chart:{height:Math.min(height,300)},xaxis:horizontal?{labels:axisLabels}:{labels:{rotate:-45,rotateAlways:true}},...(horizontal?{yaxis:{labels:{maxWidth:105,formatter:v=>leaf(v)}}}:{} )}}]
       });
       chart.render();
     },

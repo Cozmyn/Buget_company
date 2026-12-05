@@ -17,7 +17,7 @@ final class FinancialIntegrityTest extends TestCase
     use RefreshDatabase;
     protected function setUp(): void {parent::setUp();$this->travelTo(\Illuminate\Support\Carbon::parse('2026-06-15 12:00:00'));}
     private function admin(string $email='admin@example.test'): User {
-        $user=app(CreateNewUser::class)->create(['name'=>'Administrator test','company_name'=>$email,'email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);
+        $user=app(CreateNewUser::class)->create(['name'=>'Administrator test','company_name'=>$email,'statistical_basis'=>'gross','email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);
         $this->actingAs($user);
         return $user;
     }

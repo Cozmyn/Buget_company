@@ -16,7 +16,7 @@ final class ExpenseVarianceQueryTest extends TestCase
 {
     use RefreshDatabase;
     private function tenant(string $email): array {
-        $user=app(CreateNewUser::class)->create(['name'=>'Test','company_name'=>$email,'email'=>$email,'password'=>'TestPassword123!','password_confirmation'=>'TestPassword123!']);
+        $user=app(CreateNewUser::class)->create(['name'=>'Test','company_name'=>$email,'statistical_basis'=>'gross','email'=>$email,'password'=>'TestPassword123!','password_confirmation'=>'TestPassword123!']);
         $this->actingAs($user);
         $department=Department::create(['name'=>'Administrativ']);
         $center=CostCenter::create(['name'=>'Sediu','department_id'=>$department->id]);

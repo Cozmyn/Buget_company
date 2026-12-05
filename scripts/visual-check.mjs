@@ -21,6 +21,10 @@ try {
       await page.locator('.dashboard-secondary').waitFor({state:'visible'});
       await page.locator('.dashboard-due').waitFor({state:'visible'});
       if(await page.locator('.due-table tbody tr').count()>5)throw new Error('Too many due invoices');
+      const currencies=await page.locator('.due-table tbody tr td:last-child').allTextContents();
+      if(!currencies.includes('EUR')||!currencies.includes('RON'))throw new Error('Mixed currency due list missing');
+      const labels=await page.locator('.dashboard-secondary .apexcharts-yaxis-texts-g text').allTextContents();
+      if(!labels.some(s=>/[A-Za-zăîșț]/.test(s)))throw new Error('Horizontal charts have lost category labels');
     }else{
       await page.locator('.dashboard-secondary').waitFor({state:'hidden'});
       await page.locator('.dashboard-due').waitFor({state:'hidden'});
@@ -433,6 +437,7 @@ try {
   const foreignId=Number(action.match(/edit\(([0-9]+)\)/)[1]);
   await other.goto(base+'/register');
   await other.locator('input[name=company_name]').fill('Compania B — verificare izolare');
+  await other.locator('select[name=statistical_basis]').selectOption('gross');
   await other.locator('input[name=name]').fill('Admin B');
   await other.locator('input[name=email]').fill('isolation-b@example.test');
   await other.locator('input[name=password]').fill('Demo-Local-2026!');

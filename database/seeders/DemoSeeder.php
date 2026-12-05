@@ -15,7 +15,7 @@ final class DemoSeeder extends Seeder
             return;
         }
         DB::transaction(function() use ($email){
-            $user=app(CreateNewUser::class)->create(['name'=>'Administrator demo','company_name'=>'Atlas Servicii SRL (DEMO)','email'=>$email,'password'=>'Demo-Local-2026!','password_confirmation'=>'Demo-Local-2026!']);
+            $user=app(CreateNewUser::class)->create(['name'=>'Administrator demo','company_name'=>'Atlas Servicii SRL (DEMO)','statistical_basis'=>'gross','email'=>$email,'password'=>'Demo-Local-2026!','password_confirmation'=>'Demo-Local-2026!']);
             Auth::setUser($user);
             try {
                 $year=now()->year;
@@ -74,9 +74,11 @@ final class DemoSeeder extends Seeder
                 $dueCategory=ExpenseCategory::where('name','Utilități birou')->firstOrFail();
                 foreach([2,4,7,10,13,16] as $idx=>$days){
                     $value=85000+$idx*11250;
-                    $invoice=Invoice::create(['supplier_id'=>$dueSupplier->id,'number'=>'DEMO-SCADENT-'.$idx,'invoice_date'=>now()->toDateString(),'due_date'=>now()->addDays($days)->toDateString(),'currency'=>'RON','subtotal_minor'=>$value,'tax_minor'=>0,'total_minor'=>$value,'status'=>'finalized']);
+                    $currency=['RON','EUR','USD','GBP','CHF','RON'][$idx];$rate=['RON'=>1000000,'EUR'=>5000000,'USD'=>4500000,'GBP'=>5800000,'CHF'=>5300000][$currency];
+                    $ron=intdiv($value*$rate+500000,1000000);
+                    $invoice=Invoice::create(['supplier_id'=>$dueSupplier->id,'number'=>'DEMO-SCADENT-'.$idx,'invoice_date'=>now()->toDateString(),'due_date'=>now()->addDays($days)->toDateString(),'currency'=>$currency,'exchange_rate_micros'=>$rate,'subtotal_minor'=>$value,'tax_minor'=>0,'total_minor'=>$value,'status'=>'finalized']);
                     $line=InvoiceLine::create(['invoice_id'=>$invoice->id,'department_id'=>$department->id,'cost_center_id'=>$center->id,'expense_category_id'=>$dueCategory->id,'description'=>'Servicii scadente (DEMO)','quantity'=>'1.0000','unit_price_minor'=>$value,'subtotal_minor'=>$value,'tax_minor'=>0,'total_minor'=>$value]);
-                    InvoiceLineAllocation::create(['invoice_line_id'=>$line->id,'year'=>$year,'month'=>now()->month,'amount_minor'=>$value]);
+                    InvoiceLineAllocation::create(['invoice_line_id'=>$line->id,'year'=>$year,'month'=>now()->month,'amount_minor'=>$ron,'net_amount_minor'=>$ron]);
                 }
                 $customer=Customer::create(['name'=>'Partener Comercial (DEMO)']);
                 foreach(['Vânzări servicii'=>17000000,'Contracte lunare / abonamente'=>6500000] as $categoryName=>$base){
