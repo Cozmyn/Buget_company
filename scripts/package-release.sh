@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Package exactly the CI-tested commit and dependency resolution. Never copy a live .env or storage.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "Packaging failed at line $LINENO" >&2' ERR
 cd "$(dirname "$0")/.."
 root="$PWD"
 sha="$(git rev-parse HEAD)"
@@ -14,8 +15,6 @@ cp -a public/build "$work/app/public/"
 cd "$work/app"
 composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
 composer check-platform-reqs --no-dev
-php artisan --version
-php artisan route:list --except-vendor > /dev/null
 # Smoke test the no-dev bundle under production configuration against an empty CI-only MySQL schema.
 (
   export APP_ENV=production APP_DEBUG=false APP_URL=https://budget.example.test
@@ -23,6 +22,7 @@ php artisan route:list --except-vendor > /dev/null
   export AUTH_ALLOW_REGISTRATION=false SESSION_SECURE_COOKIE=true SESSION_ENCRYPT=true
   export DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=buget_release_smoke DB_USERNAME=buget DB_PASSWORD=buget_test
   export MAIL_MAILER=smtp MAIL_HOST=mail.example.test MAIL_USERNAME=ci@example.test MAIL_PASSWORD=ci-only MAIL_FROM_ADDRESS=ci@example.test
+  php artisan --version
   php artisan migrate --force
   php artisan config:cache
   php artisan route:cache
@@ -30,8 +30,7 @@ php artisan route:list --except-vendor > /dev/null
   php artisan app:preflight --production
   php artisan documents:audit
   php artisan finance:audit
-  php artisan route:list --json > "$work/routes.json"
-  php -r '$routes=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);foreach($routes as $route){if(($route["name"]??null)==="register"||($route["uri"]??null)==="register"){fwrite(STDERR,"Public registration unexpectedly enabled\n");exit(1);}}' "$work/routes.json"
+  php -r 'require "vendor/autoload.php"; $app=require "bootstrap/app.php"; $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap(); $router=$app["router"]; foreach($router->getRoutes() as $route){if($route->uri()==="register") throw new \RuntimeException("Public registration unexpectedly enabled");} foreach(["login","password.request","workspace.panou-general"] as $name){if(!$router->has($name)) throw new \RuntimeException("Missing route: ".$name);} echo "Production route smoke OK\n";'
 )
 echo 'Production no-dev package smoke passed.'
 find bootstrap/cache -type f ! -name '.gitignore' -delete
