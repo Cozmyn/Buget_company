@@ -18,6 +18,7 @@ final class CreateNewUser implements CreatesNewUsers
             $user=User::create(['name'=>$input['name'],'email'=>Str::lower($input['email']),'password'=>$input['password']]);
             $company=DB::table('companies')->insertGetId(['name'=>$input['company_name'],'created_at'=>now(),'updated_at'=>now()]);
             DB::table('company_users')->insert(['company_id'=>$company,'user_id'=>$user->id,'role'=>'admin','created_at'=>now(),'updated_at'=>now()]);
+            app(\App\Domain\Catalogs\ProvisionDefaults::class)->forNewCompany($company);
             return $user;
         });
     }

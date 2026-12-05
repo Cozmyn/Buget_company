@@ -32,7 +32,7 @@ final class DemoSeeder extends Seeder
                 foreach($groups as $g=>[$d,$c,$categoryName,$supplierName,$base]){
                     $department=Department::firstOrCreate(['name'=>$d]);
                     $center=CostCenter::create(['name'=>$c,'department_id'=>$department->id]);
-                    $category=ExpenseCategory::create(['name'=>$categoryName]);
+                    $category=ExpenseCategory::where('name',$categoryName)->firstOrFail();
                     $supplier=Supplier::create(['name'=>$supplierName]);
                     $dims=['department_id'=>$department->id,'cost_center_id'=>$center->id,'expense_category_id'=>$category->id];
                     foreach(range(1,12) as $month){
