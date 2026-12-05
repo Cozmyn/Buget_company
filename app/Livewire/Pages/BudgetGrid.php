@@ -160,7 +160,7 @@ final class BudgetGrid extends Workspace
         if(!($snapshot['editable'][$key]??false) || trim($this->annualAmount)==='') throw ValidationException::withMessages(['budget'=>'Alege o categorie activă și introdu totalul anual.']);
         $fixed=[];
         foreach($snapshot['closed'] as $month) $fixed[$month]=BudgetAmounts::parse($snapshot['cells'][$key][$month]);
-        $amount=BudgetAmounts::parse($this->annualAmount);
+        $amount=BudgetAmounts::parse($this->annualAmount,BudgetAmounts::MAX_CELL*12);
         foreach(BudgetAmounts::spread($amount,$fixed) as $month=>$value) $this->cells[$key][$month]=BudgetAmounts::input($value);
         $this->closeDistribution();
         $this->dispatch('budget-grid-refresh');

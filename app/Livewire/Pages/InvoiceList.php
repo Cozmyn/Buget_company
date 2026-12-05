@@ -189,9 +189,10 @@ final class InvoiceList extends Workspace
             try{
                 $dims=app(FinancialWriter::class)->dimensions($this->manual);
                 $amount=InvoiceMath::money($this->manual['amount']??'');
-                [$y,$m]=array_map('intval',explode('-',$this->manual['period']??''));
+                if(!preg_match('/\A(20[0-9]{2}|2100)-(0[1-9]|1[0-2])\z/',(string)($this->manual['period']??''))) throw new \InvalidArgumentException('Perioadă invalidă.');
+                [$y,$m]=array_map('intval',explode('-',$this->manual['period']));
                 $impact=app(BudgetImpact::class)->preview(['header'=>['document_type'=>$this->manual['document_type']],'lines'=>[['data'=>$dims,'allocations'=>[['year'=>$y,'month'=>$m,'amount_minor'=>$amount]]]]]);
-            }catch(\InvalidArgumentException|ValidationException|\ErrorException $e){}
+            }catch(\InvalidArgumentException|ValidationException|\ErrorException|\TypeError $e){}
         }
         $detail=null;$detailLines=collect();$allocations=collect();$payments=collect();$attachments=collect();$balance=null;$history=null;
         if($this->panel==='detail'){

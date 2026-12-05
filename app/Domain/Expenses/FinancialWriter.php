@@ -61,7 +61,7 @@ final class FinancialWriter
             if(!$original||(int)$original->supplier_id!==(int)$supplier->id||$original->currency!==$d['currency']||$original->exchange_rate_micros!==$rate) $this->fail('Storno trebuie să refere o factură finalizată a aceluiași furnizor, cu aceeași monedă și același curs.');
         }
         return ['supplier_id'=>$supplier->id,'supplier_tax_id'=>trim($d['supplier_tax_id']??'')?:$supplier->tax_id,
-            'number'=>trim($d['number']),'invoice_date'=>$d['invoice_date'],'due_date'=>$d['due_date']?:null,'currency'=>$d['currency'],
+            'number'=>trim($d['number']),'invoice_date'=>$d['invoice_date'],'due_date'=>($d['due_date']??null)?:null,'currency'=>$d['currency'],
             'exchange_rate_micros'=>$rate,'document_type'=>$d['document_type'],'original_invoice_id'=>$original?->id,'status'=>$d['status']];
     }
     public function prepare(array $header,array $lines,bool $withAllocation=true): array {
@@ -103,6 +103,11 @@ final class FinancialWriter
             if($invoice->status==='finalized'&&$invoice->original_invoice_id){
                 $original=$this->scopedInvoice($invoice->original_invoice_id);
                 if($this->credited($original)>$original->total_minor) $this->fail('Stornările cumulate depășesc totalul facturii originale.');
+                // Corrections may occur in another month, but cannot move the original expense to a different category/center.
+                $source=InvoiceLine::where('invoice_id',$original->id)->get()->groupBy(fn($l)=>implode(':',[$l->department_id,$l->cost_center_id,$l->expense_category_id]));
+                $creditIds=Invoice::where('original_invoice_id',$original->id)->where('document_type','storno')->whereIn('status',['finalized','partially_paid','paid'])->select('id');
+                $corrected=InvoiceLine::whereIn('invoice_id',$creditIds)->get()->groupBy(fn($l)=>implode(':',[$l->department_id,$l->cost_center_id,$l->expense_category_id]));
+                foreach($corrected as $key=>$items) if(!$source->has($key)||$items->sum('total_minor')>$source[$key]->sum('total_minor')) $this->fail('Stornarea depășește valoarea originală pentru una dintre combinațiile categorie/centru de cost.');
                 $this->refreshStatus($original);
             }
             return $invoice->fresh();

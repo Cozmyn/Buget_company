@@ -8,7 +8,7 @@ final class BudgetAmounts
 {
     // An explicit bound also keeps browser integer totals precise for a full grid.
     public const MAX_CELL=999999999999; // 9,999,999,999.99 RON
-    public static function parse(mixed $value): int {
+    public static function parse(mixed $value,int $maximum=self::MAX_CELL): int {
         if($value===null) return 0;
         if(!is_string($value) && !is_int($value)) throw ValidationException::withMessages(['budget'=>'Suma nu este validă.']);
         $value=trim((string)$value);
@@ -17,7 +17,7 @@ final class BudgetAmounts
         if(preg_match('/\A[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]+\z/',$value)) $value=str_replace('.','',$value);
         try { $amount=MinorMoney::fromDecimal($value); }
         catch(\InvalidArgumentException|\OverflowException) { throw ValidationException::withMessages(['budget'=>'Introdu sume pozitive în lei, de exemplu 1250,50.']); }
-        if($amount>self::MAX_CELL) throw ValidationException::withMessages(['budget'=>'O celulă nu poate depăși 9.999.999.999,99 lei.']);
+        if($amount>$maximum) throw ValidationException::withMessages(['budget'=>'Suma depășește limita permisă.']);
         return $amount;
     }
     public static function input(int $amount): string {
