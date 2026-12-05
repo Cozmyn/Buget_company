@@ -9,7 +9,7 @@
         $statusLabel=match($state){'overrun'=>'Depășire','warning'=>'Atenție','within'=>'În buget',default=>'Fără buget'};
     @endphp
     @if($hasOverrun)
-        <div class="budget-alert" role="alert"><x-icon name="alert-triangle"/><span><strong>Depășiri de buget</strong> · {{ $overrunCount }} categorii peste planul perioadei, {{ $monthlyBreachCount }} depășiri categorie/lună, {{ count($overMonths) }} luni peste planul total. @if($state==='overrun') Total: {{ $money::format($difference) }} peste plan. @endif</span></div>
+        <div class="budget-alert" role="alert"><x-icon name="alert-triangle"/><span><strong>Depășire de buget</strong> · {{ $overrunCount }} categorii peste planul perioadei, {{ $monthlyBreachCount }} depășiri categorie/lună, {{ count($overMonths) }} luni peste planul total. @if($state==='overrun') Total: {{ $money::format($difference) }} peste plan. @endif</span></div>
     @endif
     <div wire:loading.delay class="loading-line" role="status" aria-label="Se încarcă"></div>
     <div class="kpi-grid" wire:loading.class="is-loading">

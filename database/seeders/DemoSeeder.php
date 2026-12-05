@@ -69,6 +69,15 @@ final class DemoSeeder extends Seeder
                     $cat=ExpenseCategory::where('name','Consumabile birou')->firstOrFail();
                     Expense::create(['department_id'=>$department->id,'cost_center_id'=>$center->id,'expense_category_id'=>$cat->id,'date'=>sprintf('%04d-%02d-18',$year,$month),'year'=>$year,'month'=>$month,'description'=>'Consumabile locale (DEMO)','amount_minor'=>12500+$month*100,'tax_minor'=>0,'status'=>'finalized']);
                 }
+                // Local-only due dates relative to today: the dashboard's fixed 14-day window.
+                $dueSupplier=Supplier::where('name','Servicii Sediu (DEMO)')->firstOrFail();
+                $dueCategory=ExpenseCategory::where('name','Utilități birou')->firstOrFail();
+                foreach([2,4,7,10,13,16] as $idx=>$days){
+                    $value=85000+$idx*11250;
+                    $invoice=Invoice::create(['supplier_id'=>$dueSupplier->id,'number'=>'DEMO-SCADENT-'.$idx,'invoice_date'=>now()->toDateString(),'due_date'=>now()->addDays($days)->toDateString(),'currency'=>'RON','subtotal_minor'=>$value,'tax_minor'=>0,'total_minor'=>$value,'status'=>'finalized']);
+                    $line=InvoiceLine::create(['invoice_id'=>$invoice->id,'department_id'=>$department->id,'cost_center_id'=>$center->id,'expense_category_id'=>$dueCategory->id,'description'=>'Servicii scadente (DEMO)','quantity'=>'1.0000','unit_price_minor'=>$value,'subtotal_minor'=>$value,'tax_minor'=>0,'total_minor'=>$value]);
+                    InvoiceLineAllocation::create(['invoice_line_id'=>$line->id,'year'=>$year,'month'=>now()->month,'amount_minor'=>$value]);
+                }
                 $customer=Customer::create(['name'=>'Partener Comercial (DEMO)']);
                 foreach(['Vânzări servicii'=>17000000,'Contracte lunare / abonamente'=>6500000] as $categoryName=>$base){
                     $category=IncomeCategory::where('name',$categoryName)->firstOrFail();

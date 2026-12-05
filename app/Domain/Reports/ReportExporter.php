@@ -82,7 +82,7 @@ final class ReportExporter
         }finally{$book->disconnectWorksheets();@unlink($path);}
     }
     public function pdf(array $data): string {
-        $options=new Options();$options->setDefaultFont('DejaVu Sans');$options->setIsRemoteEnabled(false);$options->setIsPhpEnabled(false);$options->setIsJavascriptEnabled(false);
+        $options=new Options();$options->setDefaultFont('DejaVu Sans');$options->setTempDir(storage_path('framework/cache'));$options->setFontCache(storage_path('framework/cache'));$options->setIsRemoteEnabled(false);$options->setIsPhpEnabled(false);$options->setIsJavascriptEnabled(false);
         $pdf=new Dompdf($options);$pdf->loadHtml(view('reports.export-pdf',['data'=>$data])->render(),'UTF-8');
         $wide=max(array_map(fn($s)=>count($s['columns']),$data['sections']))>10;
         $pdf->setPaper($wide?'A3':'A4','landscape');$pdf->render();return $pdf->output();

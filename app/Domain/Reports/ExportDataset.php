@@ -27,6 +27,7 @@ final class ExportDataset
         return (int)$value;
     }
     private function validateRegister(string $type,array $filters): array {
+        $filters=array_map(fn($v)=>$v===''?null:$v,$filters);
         $fields=Validator::make($filters,[
             'search'=>'nullable|string|max:100','source'=>'nullable|in:manual,invoice','customer'=>'nullable|integer|min:1','supplier'=>'nullable|integer|min:1',
             'category'=>'nullable|integer|min:1','department'=>'nullable|integer|min:1','center'=>'nullable|integer|min:1',

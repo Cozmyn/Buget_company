@@ -21,6 +21,7 @@ final readonly class ReportSelection
     public static function from(string $report,Period $period,array $filters): self {
         app(CompanyContext::class)->requireId();
         abort_unless(isset(self::REPORTS[$report]),404);
+        $filters=array_map(fn($v)=>$v===''?null:$v,$filters);
         $v=Validator::make($filters,[
             'kind'=>'nullable|in:expense,income','department'=>'nullable|integer|min:1','center'=>'nullable|integer|min:1',
             'category'=>'nullable|integer|min:1','supplier'=>'nullable|integer|min:1','status'=>'nullable|in:'.implode(',',array_keys(self::STATUSES)),

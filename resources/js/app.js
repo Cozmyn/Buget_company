@@ -131,7 +131,7 @@ window.financialChart = function(data, height=330) {
           const s=data.steps[dataPointIndex];
           if(!s)return '';
           return '<div class="waterfall-tooltip"><strong>'+esc(s.name)+'</strong><div>Valoare: '+esc(fmt(s.delta))+'</div><div>De la '+esc(fmt(s.from))+' la '+esc(fmt(s.to))+'</div></div>';
-        }}:{shared:!horizontal,intersect:horizontal,y:{formatter:fmt},x:{formatter:(_,opts)=>data.categories[opts.dataPointIndex]??''}},
+        }}:{shared:!horizontal,intersect:horizontal,y:{formatter:fmt},x:{formatter:(_,opts)=>esc(data.categories[opts?.dataPointIndex]??'')}},
         annotations:data.month&&!waterfall&&!horizontal?{xaxis:[{x:data.categories[data.month-1],borderColor:'#1E3A8A',label:{text:'Luna selectată',style:{background:'#1E3A8A',color:'#fff'}}}]}:{},
         responsive:[{breakpoint:767,options:{chart:{height:Math.min(height,300)},xaxis:{labels:{rotate:-45,rotateAlways:true}},yaxis:horizontal?{labels:{maxWidth:105}}:{labels:{formatter:v=>axis.format(v/100)}}}}]
       });
