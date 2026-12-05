@@ -1,4 +1,4 @@
-@props(['prefix','departmentId','departments','centers','categories'])
+@props(['prefix','departmentId','departments','centers','categories','categoryField'=>'expense_category_id'])
 <label>Departament
     <select wire:model.live="{{ $prefix }}.department_id" aria-label="Departament linie" required>
         <option value="">Selectează departament</option>
@@ -16,7 +16,7 @@
     </select>
 </label>
 <label>Categorie
-    <select wire:model.live="{{ $prefix }}.expense_category_id" aria-label="Categorie linie" required>
+    <select wire:model.live="{{ $prefix }}.{{ $categoryField }}" aria-label="Categorie linie" required>
         <option value="">Selectează categorie</option>
         @foreach($categories as $c)
             <option value="{{ $c->id }}">{{ $c->name }}</option>
