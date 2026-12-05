@@ -13,6 +13,8 @@ final class Income extends CompanyRecord
             \Illuminate\Support\Facades\Gate::authorize('update',$record);
         });
         static::saving(static function(self $record): void {
+            if($record->received_date&&(!$record->exists||$record->isDirty(['date','received_date'])))
+                \App\Domain\Income\IncomeReceiptDate::validate($record->date->toDateString(),$record->received_date->toDateString());
             app(\App\Domain\Documents\PrivateDocuments::class)->validatePath($record->attachment_path);
             \App\Domain\Finance\DocumentType::from($record->document_type);
             \App\Support\MinorMoney::total($record->getAttributes()['amount_minor']??null);

@@ -81,6 +81,7 @@ final class BudgetPlan
         Gate::authorize('manage-budget');
         return DB::transaction(function() use($scope,$revision,$cells){
             Company::whereKey(app(CompanyContext::class)->requireId())->lockForUpdate()->firstOrFail();
+            app(\App\Domain\Finance\CompanyFinanceRules::class)->forget(app(CompanyContext::class)->requireId());
             Gate::authorize('manage-budget');
             $scope->dimensions(true);
             $snapshot=$this->assertFresh($scope,$revision);
@@ -124,6 +125,7 @@ final class BudgetPlan
         Gate::authorize('manage-budget'); new Period($year,$month);
         DB::transaction(function() use($year,$month,$closed){
             Company::whereKey(app(CompanyContext::class)->requireId())->lockForUpdate()->firstOrFail();
+            app(\App\Domain\Finance\CompanyFinanceRules::class)->forget(app(CompanyContext::class)->requireId());
             Gate::authorize('manage-budget');
             $budget=BudgetYear::withTrashed()->where('year',$year)->first();
             if($budget?->trashed()) throw ValidationException::withMessages(['budget'=>'Anul bugetar este arhivat.']);

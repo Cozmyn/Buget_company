@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider {
-    public function register(): void {}
+    public function register(): void {
+        $this->app->scoped(\App\Domain\Finance\CompanyFinanceRules::class);
+    }
     public function boot(): void {
         \Livewire\Livewire::addPersistentMiddleware([\App\Http\Middleware\RequireCompany::class]);
         Gate::define('manage-company',fn(User $user)=>$user->id===auth()->id() && app(CompanyContext::class)->isAdmin());

@@ -10,44 +10,16 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\{DB,Gate,Storage,Validator};
 use Illuminate\Validation\ValidationException;
 
-final class FinancialWriter
+final class FinancialWriter extends \App\Domain\Finance\FinancialWriteService
 {
-    private function fail(string $message): never {throw ValidationException::withMessages(['finance'=>$message]);}
-    private function transaction(callable $fn): mixed {
-        Gate::authorize('record-finance');
-        $paths=[];
-        try {
-            return DB::transaction(function() use($fn,&$paths){
-                Company::whereKey(app(CompanyContext::class)->requireId())->lockForUpdate()->firstOrFail();
-                Gate::authorize('record-finance');
-                return $fn($paths);
-            });
-        } catch(\Throwable $e) {
-            foreach($paths as $path) {
-                try {Storage::disk(PrivateDocuments::DISK)->delete($path);}catch(\Throwable $cleanup){report($cleanup);}
-            }
-            throw $e;
-        }
-    }
-    private function store(?UploadedFile $file,array &$paths): ?string {
-        if(!$file) return null;
-        $path=app(PrivateDocuments::class)->store($file);$paths[]=$path;return $path;
-    }
-    private function scopedInvoice(int $id): Invoice {
-        $record=Invoice::find($id);abort_unless($record,404);Gate::authorize('update',$record);return $record;
-    }
+    protected function errorKey(): string {return 'finance';}
+    private function scopedInvoice(int $id): Invoice {return $this->scopedRecord(Invoice::class,$id);}
     private function supplier(mixed $id): Supplier {
         $supplier=Supplier::where('active',true)->find($id);
         if(!$supplier) $this->fail('Alege un furnizor activ din companie.');
         return $supplier;
     }
-    public function dimensions(array $data): array {
-        $d=Department::where('active',true)->find($data['department_id']??null);
-        $c=CostCenter::where('active',true)->where('department_id',$d?->id)->find($data['cost_center_id']??null);
-        $cat=ExpenseCategory::where('active',true)->find($data['expense_category_id']??null);
-        if(!$d||!$c||!$cat||ExpenseCategory::where('parent_id',$cat->id)->exists()||($cat->parent_id&&!ExpenseCategory::where('active',true)->whereKey($cat->parent_id)->exists())) $this->fail('Selectează o categorie finală și dimensiuni active din companie.');
-        return ['department_id'=>$d->id,'cost_center_id'=>$c->id,'expense_category_id'=>$cat->id];
-    }
+    public function dimensions(array $data): array {return $this->activeDimensions($data,'expense');}
     public function header(array $input): array {
         $d=Validator::make($input,[
             'supplier_id'=>'required|integer|min:1','supplier_tax_id'=>'nullable|string|max:30','number'=>'required|string|max:100',
@@ -251,7 +223,7 @@ final class FinancialWriter
     }
     public function discardExpense(int $id): void {
         $this->transaction(function(array &$paths) use($id){
-            $record=Expense::find($id);abort_unless($record,404);Gate::authorize('update',$record);
+            $record=$this->scopedRecord(Expense::class,$id);
             if($record->status!=='draft') $this->fail('Doar drafturile pot fi șterse fizic.');
             if(Expense::withTrashed()->where('original_expense_id',$id)->exists()) $this->fail('Draftul are referințe financiare și nu poate fi șters.');
             app(AuditTrail::class)->record('expenses',$id,'deleted',['discarded_draft'=>$record->only(['description','status','amount_minor','tax_minor','year','month']),'attachment'=>$record->attachment_path?'Document existent':null],[]);
@@ -302,7 +274,7 @@ final class FinancialWriter
     }
     public function cancelExpense(int $id): void {
         $this->transaction(function(array &$paths) use($id){
-            $expense=Expense::find($id);abort_unless($expense,404);Gate::authorize('update',$expense);
+            $expense=$this->scopedRecord(Expense::class,$id);
             if($expense->status==='draft') $this->fail('Folosește Șterge draftul pentru documente nefinalizate.');
             if(Expense::where('original_expense_id',$id)->where('status','finalized')->exists()) $this->fail('Anulează mai întâi stornările asociate.');
             $expense->update(['status'=>'cancelled']);

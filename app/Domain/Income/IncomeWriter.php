@@ -2,40 +2,18 @@
 namespace App\Domain\Income;
 
 use App\Domain\Audit\AuditTrail;
-use App\Domain\Documents\{PrivateDocuments,OrphanDocuments};
+use App\Domain\Documents\OrphanDocuments;
 use App\Domain\Expenses\InvoiceMath;
-use App\Models\{Company,Income,Department,CostCenter,IncomeCategory,Customer};
-use App\Support\{CompanyContext,MinorMoney,Period};
+use App\Models\{Income,Customer};
+use App\Support\{MinorMoney,Period};
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\{DB,Gate,Storage,Validator};
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Validator;
 
-final class IncomeWriter
+final class IncomeWriter extends \App\Domain\Finance\FinancialWriteService
 {
-    private function fail(string $message): never {throw ValidationException::withMessages(['income'=>$message]);}
-    private function transaction(callable $fn): mixed {
-        Gate::authorize('record-finance');$paths=[];
-        try {
-            return DB::transaction(function()use($fn,&$paths){
-                Company::whereKey(app(CompanyContext::class)->requireId())->lockForUpdate()->firstOrFail();
-                Gate::authorize('record-finance');return $fn($paths);
-            });
-        }catch(\Throwable $e){
-            foreach($paths as $path)try{Storage::disk(PrivateDocuments::DISK)->delete($path);}catch(\Throwable $cleanup){report($cleanup);}
-            throw $e;
-        }
-    }
-    private function scoped(int $id): Income {
-        $record=Income::find($id);abort_unless($record,404);Gate::authorize('update',$record);return $record;
-    }
-    private function dimensions(array $v): array {
-        $d=Department::where('active',true)->find($v['department_id']??null);
-        $c=CostCenter::where('active',true)->where('department_id',$d?->id)->find($v['cost_center_id']??null);
-        $cat=IncomeCategory::where('active',true)->find($v['income_category_id']??null);
-        if(!$d||!$c||!$cat||IncomeCategory::where('parent_id',$cat->id)->exists()||($cat->parent_id&&!IncomeCategory::where('active',true)->whereKey($cat->parent_id)->exists()))
-            $this->fail('Alege o categorie de venit finală, un departament și un centru activ din companie.');
-        return ['department_id'=>$d->id,'cost_center_id'=>$c->id,'income_category_id'=>$cat->id];
-    }
+    protected function errorKey(): string {return 'income';}
+    private function scoped(int $id): Income {return $this->scopedRecord(Income::class,$id);}
+    private function dimensions(array $v): array {return $this->activeDimensions($v,'income');}
     public function prepare(array $input): array {
         $v=Validator::make($input,[
             'source'=>'required|in:manual,invoice','invoice_number'=>'nullable|string|max:100',
@@ -47,6 +25,7 @@ final class IncomeWriter
         ])->validate();
         foreach(['date','received_date'] as $field) if(!empty($v[$field])&&((int)substr($v[$field],0,4)<2000||(int)substr($v[$field],0,4)>2100))$this->fail('Data trebuie să fie între anii 2000 și 2100.');
         $received=$v['received_date']??null;
+        IncomeReceiptDate::validate($v['date'],$received);
         if($v['status']==='received'&&!$received)$this->fail('Completează data încasării.');
         if($v['status']==='draft'&&$received)$this->fail('Un draft nu poate avea o încasare. Finalizează documentul.');
         $number=$v['source']==='invoice'?trim($v['invoice_number']??''):null;
@@ -91,7 +70,7 @@ final class IncomeWriter
             if($file&&$removeAttachment)$this->fail('Alege eliminarea sau înlocuirea documentului.');
             $old=$record->attachment_path;
             $path=$removeAttachment?null:$old;
-            if($file){$path=app(PrivateDocuments::class)->store($file);$paths[]=$path;}
+            if($file)$path=$this->store($file,$paths);
             $record->fill([...$data,'attachment_path'=>$path])->save();
             if($old!==$path){
                 app(AuditTrail::class)->record('incomes',$record->id,'updated',['attachment'=>$old?'Document existent':null],['attachment'=>$path?($old?'Document înlocuit':'Document adăugat'):null]);
@@ -104,8 +83,8 @@ final class IncomeWriter
         $this->transaction(function(array &$paths)use($id,$date){
             $record=$this->scoped($id);
             if(!in_array($record->status,IncomeRecognition::REALIZED_STATUSES,true))$this->fail('Doar documentele finalizate pot fi marcate încasate.');
-            Validator::make(['date'=>$date],['date'=>'required|date_format:Y-m-d'])->validate();
-            if((int)substr($date,0,4)<2000||(int)substr($date,0,4)>2100)$this->fail('Data trebuie să fie între anii 2000 și 2100.');
+            IncomeReceiptDate::validate($record->date->toDateString(),$date);
+            if($date==='')$this->fail('Completează data încasării/regularizării.');
             $record->update(['received_date'=>$date,'status'=>'received']);
         });
     }
@@ -144,9 +123,8 @@ final class IncomeWriter
             $source=$this->scoped($id);
             if(!$source->recurring_monthly||$source->recurrence_source_id||$source->document_type!=='normal'||!in_array($source->status,IncomeRecognition::REALIZED_STATUSES,true))
                 $this->fail('Alege un venit normal, finalizat, cu recurență activă.');
-            if($period->month===null)$this->fail('Selectează o lună pentru generare.');
+            app(RecurrenceWindow::class)->validate($source,$period);
             $month=$period->start()->format('Y-m-d');
-            if($month<=$source->date->format('Y-m-01'))$this->fail('Luna recurentă trebuie să fie ulterioară documentului sursă.');
             $existing=Income::withTrashed()->where('recurrence_source_id',$id)->whereDate('recurrence_month',$month)->first();
             if($existing){
                 if($existing->trashed())$this->fail('Apariția lunară există în istoric.');
