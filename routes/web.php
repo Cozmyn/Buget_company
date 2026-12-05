@@ -4,6 +4,8 @@ use App\Http\Middleware\RequireCompany;
 use App\Livewire\Pages\{Dashboard, BudgetGrid, IncomeList, InvoiceList, Reports, Catalogs, Settings};
 Route::redirect('/', '/panou-general');
 Route::middleware(['auth',RequireCompany::class])->group(function () {
+    Route::get('/documente/{type}/{id}', \App\Http\Controllers\PrivateDocumentController::class)
+        ->whereIn('type',['venit','cheltuiala','plata','factura'])->whereNumber('id')->name('documents.download');
     Route::get('/panou-general', Dashboard::class)->name('workspace.panou-general');
     Route::get('/buget', BudgetGrid::class)->name('workspace.buget');
     Route::get('/venituri', IncomeList::class)->name('workspace.venituri');

@@ -9,6 +9,7 @@ final class InvoiceAttachment extends CompanyRecord
     protected static function booted(): void {
         static::forceDeleting(static function(){ throw new \LogicException('Ștergerea fizică nu este permisă.'); });
         static::saving(static function(self $record): void {
+            app(\App\Domain\Documents\PrivateDocuments::class)->validatePath($record->path);
             \App\Support\MinorMoney::total($record->getAttributes()['size_bytes']??null);
 
         });

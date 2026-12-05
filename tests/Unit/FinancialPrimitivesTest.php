@@ -22,6 +22,16 @@ final class FinancialPrimitivesTest extends TestCase
         self::assertSame(103.0,$v->utilization());
         self::assertNull((new ExpenseVariance(0,100))->utilization());
     }
+    public function test_signed_net_amount_and_overflow(): void {
+        self::assertSame(-20000,MinorMoney::signedTotal('-20000'));
+        $v=new ExpenseVariance(100000,-20000);
+        self::assertSame(-120000,$v->difference());
+        self::assertSame(120000,$v->remaining());
+        self::assertSame(-20.0,$v->utilization());
+        self::assertSame('within',$v->status());
+        $this->expectException(\OverflowException::class);
+        new ExpenseVariance(PHP_INT_MAX,-1);
+    }
     public function test_period_boundaries(): void {
         $p=new Period(2024,2);
         self::assertSame('2024-02-01',$p->start()->format('Y-m-d'));

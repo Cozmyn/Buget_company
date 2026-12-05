@@ -10,6 +10,7 @@ final class Expense extends CompanyRecord
     protected static function booted(): void {
         static::forceDeleting(static function(){ throw new \LogicException('Ștergerea fizică nu este permisă.'); });
         static::saving(static function(self $record): void {
+            app(\App\Domain\Documents\PrivateDocuments::class)->validatePath($record->attachment_path);
             \App\Domain\Finance\DocumentType::from($record->document_type);
             \App\Support\MinorMoney::total($record->getAttributes()['amount_minor']??null);
             \App\Support\MinorMoney::total($record->getAttributes()['tax_minor']??0);
