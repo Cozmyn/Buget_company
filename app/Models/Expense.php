@@ -5,7 +5,7 @@ final class Expense extends CompanyRecord
 {
     use SoftDeletes;
     protected $attributes=['document_type'=>'normal'];
-    protected $fillable=['document_type','department_id','cost_center_id','expense_category_id','supplier_id','date','year','month','description','amount_minor','tax_minor','status','attachment_path'];
+    protected $fillable=['document_type','original_expense_id','department_id','cost_center_id','expense_category_id','supplier_id','date','year','month','description','amount_minor','tax_minor','status','attachment_path'];
     protected function casts(): array { return [...parent::casts(),'amount_minor'=>'integer','tax_minor'=>'integer','date'=>'date']; }
     protected static function booted(): void {
         static::forceDeleting(static function(){ throw new \LogicException('Ștergerea fizică nu este permisă.'); });

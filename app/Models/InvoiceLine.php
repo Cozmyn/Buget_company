@@ -4,8 +4,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 final class InvoiceLine extends CompanyRecord
 {
     use SoftDeletes;
-    protected $fillable=['invoice_id','description','expense_category_id','department_id','cost_center_id','quantity','unit_price_minor','subtotal_minor','tax_minor','total_minor'];
-    protected function casts(): array { return [...parent::casts(),'unit_price_minor'=>'integer','subtotal_minor'=>'integer','tax_minor'=>'integer','total_minor'=>'integer']; }
+    protected $fillable=['invoice_id','description','expense_category_id','department_id','cost_center_id','quantity','vat_basis_points','unit_price_minor','subtotal_minor','tax_minor','total_minor'];
+    protected function casts(): array { return [...parent::casts(),'vat_basis_points'=>'integer','unit_price_minor'=>'integer','subtotal_minor'=>'integer','tax_minor'=>'integer','total_minor'=>'integer']; }
     protected static function booted(): void {
         static::forceDeleting(static function(){ throw new \LogicException('Ștergerea fizică nu este permisă.'); });
         static::saving(static function(self $record): void {
