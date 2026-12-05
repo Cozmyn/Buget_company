@@ -14,11 +14,9 @@ final class InvoiceLineAllocation extends CompanyRecord
         });
         static::saving(static function(self $record): void {
         \App\Support\MinorMoney::total($record->getAttributes()['amount_minor']??null);
-        if(!array_key_exists('net_amount_minor',$record->getAttributes())){
-            $line=InvoiceLine::findOrFail($record->invoice_line_id);
-            if($line->tax_minor!==0) throw new \LogicException('Alocările cu TVA trebuie să includă suma netă.');
-            $record->net_amount_minor=$record->amount_minor;
-        }
+        $line=InvoiceLine::withTrashed()->findOrFail($record->invoice_line_id);
+        if($line->tax_minor===0) $record->net_amount_minor=$record->amount_minor;
+        elseif(!array_key_exists('net_amount_minor',$record->getAttributes())) throw new \LogicException('Alocările cu TVA trebuie să includă suma netă.');
         \App\Support\MinorMoney::total($record->getAttributes()['net_amount_minor']);
         if($record->net_amount_minor>$record->amount_minor) throw new \InvalidArgumentException('Alocarea netă depășește alocarea brută.');
         new \App\Support\Period((int)$record->year,(int)$record->month);

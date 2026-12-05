@@ -46,3 +46,10 @@ Acest fișier este contractul permanent de implementare. Specificațiile origina
 - Tratament provizoriu documentat: brut inclusiv TVA, RON/EUR/USD/GBP/CHF, curs manual 6 zecimale fix pe document, conversie exactă pe linie, fără preluare automată sau contabilitate fiscală. Confirmare business înainte de producție.
 - Stornări cu referință la original, limită cumulată per document/dimensiune, semn negativ în realizat, sold creditor separat. Drafturile editabile, finalizatele prin anulare/corecție documentată.
 - Documentele private sunt stocate numai prin PrivateDocuments; rollback curăță fișierele nou scrise. Nu folosi storage public pentru nicio factură, plată sau cheltuială. Venituri: verificarea uploadului efectiv rămâne etapa 5.
+
+
+## Contract definitiv TVA și drafturi
+- StatisticalBasis este sursa unică a bazei statistice pe companie: gross (implicit) / net. În statisticile veniturilor și cheltuielilor: brut = suma integrală; net = fără TVA. Alocările facturilor păstrează amount_minor brut și net_amount_minor în RON; netul este proporțional, cu rotunjire cumulativă exactă. Aceeași bază în buget, impact, dashboard, detalii, toate rapoartele și exporturile. Registrul de documente/plăți rămâne brut, etichetat distinct. Planul se introduce în baza aleasă, nu se convertește automat la schimbarea setării. Istoricul realizat se recalculează; audit al setării.
+- Starea fully_credited este pentru factura integral stornată fără plăți. Include originalul în realizat și scade documentele storno; nu confunda rest zero cu plata integrală. Cazul trebuie păstrat în filtre, rapoarte și teste.
+- Drafturi: diferențiere după ID de linie și an/lună a alocării, păstrează identitățile, ștergere fizică exclusiv în draft cu audit ancorat în documentul părinte. Atașamente șterse/înlocuite doar la salvare; curățare după commit, verificare referințe inclusiv soft-deleted și comandă orfani cu dry-run implicit.
+- Luna închisă protejează planul; realizatul rămâne permis cu avertisment vizibil pentru fiecare perioadă afectată. Nu se introduc aprobări.

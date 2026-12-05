@@ -123,7 +123,9 @@ final class ExpenseWorkflowTest extends TestCase
         $q=app(ExpenseVarianceQuery::class);$p=new Period(2026,3);$this->assertSame(0,$q->forPeriod($p)->actual);
         $preview=app(BudgetImpact::class)->preview($w->prepare($header,[$line]));
         $this->assertSame(19000,$preview['rows'][0]['overrun']);
-        $w->saveInvoice($inv->id,[...$header,'status'=>'finalized'],[$line]);
+        $lineId=InvoiceLine::firstOrFail()->id;
+        $w->saveInvoice($inv->id,[...$header,'status'=>'finalized'],[[...$line,'id'=>$lineId]]);
+        $this->assertSame($lineId,InvoiceLine::firstOrFail()->id);
         $this->assertSame(1,InvoiceLine::count());$this->assertSame(119000,$q->forPeriod($p)->actual);
         $this->fails(fn()=>$w->saveInvoice($inv->id,$header,[$line]));
     }
@@ -159,4 +161,134 @@ final class ExpenseWorkflowTest extends TestCase
         $this->assertSame(1,$r['records']->total());$this->assertSame(119000,$r['totals']['billed']);
         $this->assertSame(0,app(ExpenseLedger::class)->data(new Period(2026,4),'invoices',[],'date','desc')['records']->total());
     }
+    public function test_unpaid_fully_credited_invoice_is_not_paid_and_remains_in_actual(): void {
+        $this->admin();$d=$this->fixture();$w=app(FinancialWriter::class);
+        $original=$w->saveInvoice(null,$this->header($d),[$this->line($d)]);
+        $storno=$w->saveInvoice(null,$this->header($d,['number'=>'ST-FULL','document_type'=>'storno','original_invoice_id'=>$original->id]),[$this->line($d,'1000','19',[['period'=>'2026-04','amount'=>'1190']])]);
+        $this->assertSame('fully_credited',$original->fresh()->status);
+        $this->assertSame(['paid'=>0,'credited'=>119000,'remaining'=>0,'credit_balance'=>0],$w->balance($original->fresh()));
+        $q=app(ExpenseVarianceQuery::class);
+        $this->assertSame(119000,$q->forPeriod(new Period(2026,3))->actual);
+        $this->assertSame(-119000,$q->forPeriod(new Period(2026,4))->actual);
+        $this->assertSame(0,$q->forPeriod(new Period(2026))->actual);
+        $r=app(ExpenseLedger::class)->data(new Period(2026),'invoices',[],'date','desc');
+        $this->assertSame(0,$r['totals']['billed']);
+        $this->assertSame(0,$r['totals']['paid']);
+        $this->assertSame(1,app(ExpenseLedger::class)->data(new Period(2026),'invoices',['status'=>'fully_credited'],'date','desc')['records']->total());
+        $w->cancelInvoice($storno->id);
+        $this->assertSame('finalized',$original->fresh()->status);
+        $this->assertSame(119000,$q->forPeriod(new Period(2026))->actual);
+    }
+
+    public function test_draft_reconciles_lines_and_allocations_and_physically_deletes_removed_children(): void {
+        $this->admin();$d=$this->fixture();$w=app(FinancialWriter::class);$h=$this->header($d,['status'=>'draft']);
+        $first=$this->line($d,'100','19',[['period'=>'2026-03','amount'=>'59,50'],['period'=>'2026-04','amount'=>'59,50']]);
+        $second=[...$this->line($d,'10','0',[['period'=>'2026-05','amount'=>'10']]),'description'=>'Elimină'];
+        $invoice=$w->saveInvoice(null,$h,[$first,$second]);
+        $old=InvoiceLine::where('invoice_id',$invoice->id)->orderBy('id')->get();
+        $kept=$old[0];$removed=$old[1];$jan=InvoiceLineAllocation::where('invoice_line_id',$kept->id)->where('month',3)->firstOrFail();
+        $apr=InvoiceLineAllocation::where('invoice_line_id',$kept->id)->where('month',4)->firstOrFail();
+        $removedAllocation=InvoiceLineAllocation::where('invoice_line_id',$removed->id)->firstOrFail();
+        $edited=[...$first,'id'=>$kept->id,'description'=>'Modificat','allocations'=>[['period'=>'2026-03','amount'=>'119']]];
+        $new=[...$second,'description'=>'Linie nouă'];
+        $w->saveInvoice($invoice->id,$h,[$edited,$new]);
+        $this->assertSame('Modificat',$kept->fresh()->description);
+        $this->assertSame(11900,$jan->fresh()->amount_minor);
+        $this->assertSame(10000,$jan->fresh()->net_amount_minor);
+        $this->assertDatabaseMissing('invoice_line_allocations',['id'=>$apr->id]);
+        $this->assertDatabaseMissing('invoice_line_allocations',['id'=>$removedAllocation->id]);
+        $this->assertDatabaseMissing('invoice_lines',['id'=>$removed->id]);
+        $this->assertSame(2,InvoiceLine::withTrashed()->count());
+        $this->assertDatabaseHas('audit_logs',['entity'=>'invoices','entity_id'=>$invoice->id,'field'=>'draft_line_'.$removed->id,'event'=>'deleted']);
+        $this->assertDatabaseHas('audit_logs',['entity'=>'invoice_lines','entity_id'=>$kept->id,'field'=>'description','old_value'=>'Chirie','new_value'=>'Modificat']);
+        $this->fails(fn()=>$w->saveInvoice($invoice->id,$h,[$edited,$edited]));
+        $other=$w->saveInvoice(null,[...$h,'number'=>'OTHER'],[$first]);
+        $foreign=InvoiceLine::where('invoice_id',$other->id)->firstOrFail();
+        $this->fails(fn()=>$w->saveInvoice($invoice->id,$h,[[...$edited,'id'=>$foreign->id]]));
+        $this->assertSame('Modificat',$kept->fresh()->description);
+        $newId=InvoiceLine::where('invoice_id',$invoice->id)->where('description','Linie nouă')->value('id');
+        $w->saveInvoice($invoice->id,[...$h,'status'=>'finalized'],[$edited,[...$new,'id'=>$newId]]);
+        $this->assertSame(2,InvoiceLine::where('invoice_id',$invoice->id)->count());
+        $this->expectException(\LogicException::class);
+        $jan->fresh()->forceDelete();
+    }
+
+    public function test_draft_attachment_replace_remove_audit_and_orphan_sweep(): void {
+        Storage::fake(PrivateDocuments::DISK);
+        $this->admin();$d=$this->fixture();$w=app(FinancialWriter::class);$h=$this->header($d,['status'=>'draft']);$line=$this->line($d);
+        $invoice=$w->saveInvoice(null,$h,[$line],$this->pdf());
+        $line['id']=InvoiceLine::firstOrFail()->id;
+        $a=InvoiceAttachment::firstOrFail();$old=$a->path;
+        $w->saveInvoice($invoice->id,$h,[$line],$this->pdf(),[],$a->id);
+        $new=$a->fresh()->path;
+        $this->assertNotSame($old,$new);
+        Storage::disk(PrivateDocuments::DISK)->assertExists($new);
+        $this->assertDatabaseHas('audit_logs',['entity'=>'invoices','entity_id'=>$invoice->id,'field'=>'attachment_replaced_'.$a->id]);
+        $this->fails(fn()=>$w->saveInvoice($invoice->id,$h,[$line],null,[$a->id],$a->id));
+        $this->assertSame($new,$a->fresh()->path);
+        $w->saveInvoice($invoice->id,$h,[$line],null,[$a->id]);
+        $this->assertDatabaseMissing('invoice_attachments',['id'=>$a->id]);
+        $this->assertDatabaseHas('audit_logs',['entity'=>'invoices','entity_id'=>$invoice->id,'field'=>'draft_attachment_'.$a->id,'event'=>'deleted']);
+        $this->get(route('documents.download',['factura',$a->id]))->assertNotFound();
+        $manual=$w->saveExpense(null,$this->manual($d,['status'=>'draft']),$this->pdf());
+        $manualOld=$manual->attachment_path;
+        $manual=$w->saveExpense($manual->id,$this->manual($d,['status'=>'draft']),$this->pdf());
+        $manualNew=$manual->attachment_path;
+        $this->assertNotSame($manualOld,$manualNew);
+        $this->assertDatabaseHas('audit_logs',['entity'=>'expenses','entity_id'=>$manual->id,'field'=>'attachment','new_value'=>'Document înlocuit']);
+        $manual=$w->saveExpense($manual->id,$this->manual($d,['status'=>'draft']),null,true);
+        $this->assertNull($manual->attachment_path);
+        $this->get(route('documents.download',['cheltuiala',$manual->id]))->assertNotFound();
+        $retained=$w->saveExpense(null,$this->manual($d),$this->pdf());
+        $disk=Storage::disk(PrivateDocuments::DISK);
+        $company=app(CompanyContext::class)->requireId();
+        $orphan='companies/'.$company.'/'.\Illuminate\Support\Str::uuid().'.pdf';
+        $disk->put($orphan,'orphan');
+        foreach([$old,$new,$manualOld,$manualNew,$orphan,$retained->attachment_path] as $path)
+            if($disk->exists($path)) touch($disk->path($path),now()->subHours(48)->timestamp);
+        $cleanup=app(\App\Domain\Documents\OrphanDocuments::class);
+        $this->assertGreaterThanOrEqual(1,$cleanup->sweep(false));
+        $disk->assertExists($orphan);
+        $this->assertGreaterThanOrEqual(1,$cleanup->sweep(true));
+        foreach([$old,$new,$manualOld,$manualNew,$orphan] as $path)$disk->assertMissing($path);
+        $disk->assertExists($retained->attachment_path);
+        $this->fails(fn()=>$w->saveExpense($retained->id,$this->manual($d,['status'=>'draft']),null,true));
+    }
+
+    public function test_net_and_gross_use_same_basis_for_all_statistics_and_keep_payments_gross(): void {
+        $this->admin();$d=$this->fixture();$w=app(FinancialWriter::class);$q=app(ExpenseVarianceQuery::class);
+        $line=$this->line($d,'1000','19',[['period'=>'2026-03','amount'=>'595'],['period'=>'2026-04','amount'=>'595']]);
+        $invoice=$w->saveInvoice(null,$this->header($d),[$line]);
+        $w->saveExpense(null,$this->manual($d,['amount'=>'238','tax'=>'38']));
+        $w->payment($invoice->id,['date'=>'2026-03-05','amount'=>'100','method'=>'cash','account'=>'Casă']);
+        $income=\App\Models\Income::factory()->create(['date'=>'2026-03-01','amount_minor'=>119000,'tax_minor'=>19000]);
+        $period=new Period(2026,3);
+        $this->assertSame(83300,$q->forPeriod($period)->actual);
+        $this->assertSame(119000,app(BudgetComparison::class)->forPeriod($period,'income')['total']['actual']);
+        $admin=app(\App\Domain\Company\CompanyAdministration::class);
+        $admin->saveCompany([...$admin->current()->only(['name','tax_id','address','income_recognition']),'statistical_basis'=>'net']);
+        $this->assertSame(70000,$q->forPeriod($period)->actual);
+        $this->assertSame(120000,$q->forPeriod(new Period(2026))->actual);
+        $this->assertSame(70000,$q->monthly(2026)[2]->actual);
+        $this->assertSame(70000,$q->byCategory($period)[$d['expense_category_id']]);
+        $this->assertSame(70000,array_sum(array_map(fn($r)=>(int)$r->amount,$q->invoiceDetails($period,$d['expense_category_id'])->items())));
+        $this->assertSame(100000,app(BudgetComparison::class)->forPeriod($period,'income')['total']['actual']);
+        $this->assertSame(109000,$w->balance($invoice->fresh())['remaining']);
+        $this->assertSame(50000,app(BudgetImpact::class)->preview($w->prepare($this->header($d),[$line]))['rows'][0]['amount']);
+        $this->assertSame(100000,(int)InvoiceLineAllocation::sum('net_amount_minor'));
+        $this->assertDatabaseHas('audit_logs',['entity'=>'companies','field'=>'statistical_basis','old_value'=>'gross','new_value'=>'net']);
+    }
+
+    public function test_closed_month_warning_is_visible_and_posting_still_allowed(): void {
+        $this->withoutVite();$this->admin();$d=$this->fixture();$plan=app(\App\Domain\Budget\BudgetPlan::class);
+        $plan->closeMonth(2026,3,true);
+        $grid=Livewire::test(InvoiceList::class)->call('newInvoice')->set('header',$this->header($d))->call('nextStep')
+            ->set('lines',[[...$this->line($d),'start'=>'2026-03','count'=>'1']])->call('nextStep')->assertHasNoErrors()
+            ->assertSee('Lună bugetară închisă')->assertSee('2026-03')->call('saveInvoice')->assertHasNoErrors();
+        $grid->call('newExpense')->set('manual',$this->manual($d))->assertSee('Lună bugetară închisă')->call('saveExpense')->assertHasNoErrors();
+        $this->assertSame(139000,app(ExpenseVarianceQuery::class)->forPeriod(new Period(2026,3))->actual);
+        $this->admin('other@example.test');
+        $this->assertSame([],app(\App\Domain\Budget\ClosedBudgetMonths::class)->matching(['2026-03']));
+    }
+
 }

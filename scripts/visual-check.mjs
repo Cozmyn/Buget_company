@@ -155,6 +155,12 @@ try {
     if(await page.getByRole('button',{name:'Vânzări servicii',exact:true}).count()===0) throw new Error('Missing income comparison data');
     if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)) throw new Error('Overflow comparison: '+label);
     if(errors.length) throw new Error(errors.join('\n'));
+    // Close the selected March budget before posting to verify warnings, not blocking.
+    await page.goto(base+'/buget');
+    await page.getByRole('button',{name:'Închide Mar',exact:true}).waitFor();
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Închide Mar',exact:true}).click();
+    await page.getByRole('button',{name:'Redeschide Mar',exact:true}).waitFor();
     // Stage 4: actual invoice wizard, manual expense, payment and private PDF.
     await page.goto(base+'/cheltuieli');
     await page.getByRole('heading',{name:'Registru cheltuieli',exact:true}).waitFor();
@@ -192,6 +198,7 @@ try {
     await wizard.getByLabel('Număr luni linia 1',{exact:true}).fill('2');
     await wizard.getByRole('button',{name:'Distribuie uniform',exact:true}).click();
     await wizard.getByLabel('Sumă alocare 1-2',{exact:true}).waitFor();
+    await wizard.getByText('Lună bugetară închisă:',{exact:true}).waitFor();
     if(await wizard.getByLabel('Sumă alocare 1-1',{exact:true}).inputValue()!=='595,00') throw new Error('Bad allocation');
     await wizard.getByRole('heading',{name:'Impact bugetar',exact:true}).waitFor();
     await wizard.locator('.finance-impact-item').first().waitFor();
@@ -227,6 +234,8 @@ try {
     await manual.getByLabel('Categorie linie',{exact:true}).selectOption({label:'Consumabile birou'});
     await manual.getByLabel('Total brut RON',{exact:true}).fill('25,50');
     await manual.locator('.finance-impact-item').first().waitFor();
+    await manual.getByText('Lună bugetară închisă:',{exact:true}).waitFor();
+    await page.screenshot({path:'artifacts/screenshots/'+label+'-closed-month-warning.png',fullPage:false});
     await manual.getByRole('button',{name:'Salvează cheltuiala',exact:true}).click();
     const expense=page.getByRole('dialog',{name:'Detaliu cheltuială'});
     await expense.waitFor();
@@ -234,6 +243,11 @@ try {
     await page.screenshot({path:'artifacts/screenshots/'+label+'-manual-expense.png',fullPage:false});
     await expense.getByRole('button',{name:'Închide',exact:true}).click();
     await expense.waitFor({state:'hidden'});
+    await page.goto(base+'/buget');
+    await page.getByRole('button',{name:'Redeschide Mar',exact:true}).waitFor();
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Redeschide Mar',exact:true}).click();
+    await page.getByRole('button',{name:'Închide Mar',exact:true}).waitFor();
     if(errors.length) throw new Error(errors.join('\n'));
     await page.close();
   }
