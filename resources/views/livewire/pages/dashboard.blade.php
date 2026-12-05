@@ -13,9 +13,9 @@
     @endif
     <div wire:loading.delay class="loading-line" role="status" aria-label="Se încarcă"></div>
     <div class="kpi-grid" wire:loading.class="is-loading">
-        <article class="card kpi"><span class="kpi-icon income"><x-icon name="trending-up"/></span><p>Venituri realizate</p><strong class="income">—</strong><small>Modul în pregătire</small></article>
+        <article class="card kpi"><span class="kpi-icon income"><x-icon name="trending-up"/></span><p>Venituri realizate</p><strong class="income">{{ $money::format($income['actual']) }}</strong><small class="metric-note"><x-icon :name="$income['difference']>=0?'trending-up':'trending-down'"/>{{ $income['difference']>0?'+':'' }}{{ $money::format($income['difference']) }} față de plan</small></article>
         <article class="card kpi"><span class="kpi-icon expense"><x-icon name="trending-down"/></span><p>Cheltuieli realizate</p><strong class="expense">{{ $money::format($variance->actual) }}</strong><small class="metric-note"><x-icon :name="$difference>0?'trending-up':($difference<0?'trending-down':'minus')"/>{{ $comparison }}</small></article>
-        <article class="card kpi"><span class="kpi-icon actual"><x-icon name="wallet"/></span><p>Profit</p><strong class="actual">—</strong><small>Veniturile nu sunt încă disponibile</small></article>
+        <article class="card kpi"><span class="kpi-icon actual"><x-icon name="wallet"/></span><p>Profit</p><strong class="actual">{{ $money::format($profit) }}</strong><small class="metric-note"><x-icon :name="$profit>=$plannedProfit?'trending-up':'trending-down'"/>Plan: {{ $money::format($plannedProfit) }}</small></article>
         <article class="card kpi"><span class="kpi-icon actual"><x-icon name="gauge"/></span><p>Buget cheltuieli folosit</p><strong class="actual">{{ $ratio }}</strong><small class="metric-note state-{{ $state }}"><x-icon :name="$state==='overrun'||$state==='warning'?'alert-triangle':'minus'"/>{{ $statusLabel }}</small></article>
         <article class="card kpi"><span class="kpi-icon actual"><x-icon name="piggy-bank"/></span><p>Sold rămas</p><strong class="{{ $variance->remaining()<0?'state-overrun':'actual' }}">{{ $money::format($variance->remaining()) }}</strong><small>Plan: {{ $money::format($variance->planned) }}</small></article>
     </div>

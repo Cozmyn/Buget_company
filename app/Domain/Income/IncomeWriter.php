@@ -45,7 +45,7 @@ final class IncomeWriter
             'amount'=>'required','tax'=>'nullable','status'=>'required|in:draft,finalized,received',
             'document_type'=>'required|in:normal,storno','original_income_id'=>'nullable|integer|min:1','recurring_monthly'=>'required|boolean',
         ])->validate();
-        foreach(['date','received_date'] as $field) if(!empty($v[$field])) new Period((int)substr($v[$field],0,4),(int)substr($v[$field],5,2));
+        foreach(['date','received_date'] as $field) if(!empty($v[$field])&&((int)substr($v[$field],0,4)<2000||(int)substr($v[$field],0,4)>2100))$this->fail('Data trebuie să fie între anii 2000 și 2100.');
         $received=$v['received_date']??null;
         if($v['status']==='received'&&!$received)$this->fail('Completează data încasării.');
         if($v['status']==='draft'&&$received)$this->fail('Un draft nu poate avea o încasare. Finalizează documentul.');
@@ -56,7 +56,7 @@ final class IncomeWriter
             $customer=Customer::where('active',true)->find($v['customer_id']);
             if(!$customer)$this->fail('Alege un client activ din companie.');
         }
-        $amount=InvoiceMath::money($v['amount']);$tax=InvoiceMath::money($v['tax']??'0');
+        $amount=InvoiceMath::money($v['amount']);$tax=InvoiceMath::money(($v['tax']??'')?:'0');
         if($amount<=0||$tax>$amount)$this->fail('Suma brută trebuie să fie pozitivă, iar TVA cel mult egală cu aceasta.');
         if($v['document_type']==='storno'&&$v['recurring_monthly'])$this->fail('O stornare nu poate fi recurentă.');
         return [...$this->dimensions($v),'customer_id'=>$customer?->id,'source'=>$v['source'],'invoice_number'=>$number?:null,
@@ -102,7 +102,7 @@ final class IncomeWriter
             $record=$this->scoped($id);
             if(!in_array($record->status,IncomeRecognition::REALIZED_STATUSES,true))$this->fail('Doar documentele finalizate pot fi marcate încasate.');
             Validator::make(['date'=>$date],['date'=>'required|date_format:Y-m-d'])->validate();
-            new Period((int)substr($date,0,4),(int)substr($date,5,2));
+            if((int)substr($date,0,4)<2000||(int)substr($date,0,4)>2100)$this->fail('Data trebuie să fie între anii 2000 și 2100.');
             $record->update(['received_date'=>$date,'status'=>'received']);
         });
     }

@@ -13,8 +13,13 @@ final class Dashboard extends Workspace
         $period=$this->period();
         $query=app(ExpenseVarianceQuery::class);
         $months=$query->monthly($period->year);
+        $income=app(\App\Domain\Income\IncomeStatistics::class)->forPeriod($period);
+        $expense=$query->forPeriod($period);
         return [
-            'variance'=>$query->forPeriod($period),
+            'income'=>$income,
+            'profit'=>\App\Support\MinorMoney::subtract($income['actual'],$expense->actual),
+            'plannedProfit'=>\App\Support\MinorMoney::subtract($income['planned'],$expense->planned),
+            'variance'=>$expense,
             'chart'=>[
                 'planned'=>array_map(fn($v)=>$v->planned,$months),
                 'actual'=>array_map(fn($v)=>$v->actual,$months),
