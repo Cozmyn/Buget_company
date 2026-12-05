@@ -31,7 +31,7 @@ final class FinancialIntegrityTest extends TestCase
             try {
                 DB::table('budget_lines')->insert($duplicate);
                 $this->fail('A duplicate line bypassed the unique constraint.');
-            } catch(QueryException $e) { $this->assertNotEmpty($e->errorInfo); }
+            } catch(QueryException $e) { $this->assertTrue(str_contains($e->getMessage(),'Duplicate entry') || str_contains($e->getMessage(),'UNIQUE constraint failed'),$e->getMessage()); }
         }
         $this->assertSame(2,BudgetLine::count());
     }

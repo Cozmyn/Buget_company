@@ -7,7 +7,7 @@
                     <label>Denumire companie<input type="text" wire:model="company.name" required maxlength="255">@error('company.name')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     <label>CUI / CIF (opțional)<input type="text" wire:model="company.tax_id" maxlength="30">@error('company.tax_id')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     <label class="full-field">Adresă (opțional)<input type="text" wire:model="company.address" maxlength="255">@error('company.address')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
-                    <label class="full-field">Recunoașterea veniturilor<select wire:model="company.income_recognition"><option value="invoice_date">La data facturii</option><option value="received_date">La data încasării</option></select><small class="field-help">Regula va fi aplicată în modulul Venituri.</small>@error('company.income_recognition')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
+                    <label class="full-field">Recunoașterea veniturilor<select wire:model="company.income_recognition"><option value="invoice_date">La data facturii</option><option value="received_date">La data încasării</option></select><small class="field-help">Regula va fi aplicată în modulul Venituri. Schimbarea ei recalculează perioadele istorice.</small>@error('company.income_recognition')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                 </div>
                 <div class="form-actions"><button class="primary-button" type="submit" wire:loading.attr="disabled" wire:target="saveCompany">Salvează</button></div>
             </form>

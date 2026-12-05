@@ -16,6 +16,13 @@ return new class extends Migration {
         if($invalid) throw new \RuntimeException('Există linii bugetare fără categorie unică. Corectează-le înainte de migrare.');
         $driver=DB::connection()->getDriverName();
         if($driver==='mysql' || $driver==='mariadb') {
+            // Fail closed on engines that accept CHECK syntax without enforcing it.
+            $version=(string)DB::selectOne('SELECT VERSION() AS version')->version;
+            $maria=stripos($version,'MariaDB')!==false || $driver==='mariadb';
+            $pattern=$maria?'/([0-9]+\.[0-9]+\.[0-9]+)-MariaDB/i':'/^([0-9]+\.[0-9]+\.[0-9]+)/';
+            if(!preg_match($pattern,$version,$match) || version_compare($match[1],$maria?'10.3.0':'8.0.16','<')) {
+                throw new \RuntimeException('Este necesar MySQL 8.0.16+ cu verificarea constrângerilor CHECK activă.');
+            }
             // MySQL must enforce CHECK (>=8.0.16); verify the rule in CI.
             DB::statement('ALTER TABLE budget_lines ADD CONSTRAINT bl_exactly_one_category_chk CHECK ((expense_category_id IS NOT NULL AND income_category_id IS NULL) OR (expense_category_id IS NULL AND income_category_id IS NOT NULL))');
         } elseif($driver==='sqlite') {
