@@ -98,3 +98,45 @@ window.budgetGrid = function () {
     changed(e){if(e.target.matches('[data-budget-cell]')){this.dirty=true;this.recalculate();}}
   };
 };
+
+
+/** All charts consume integer bani. Scaling is exclusively presentation, not accounting. */
+window.financialChart = function(data, height=330) {
+  let chart=null;
+  const axis=new Intl.NumberFormat('ro-RO',{notation:'compact',maximumFractionDigits:1});
+  const money=new Intl.NumberFormat('ro-RO',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const fmt=v=>money.format(v/100)+' lei';
+  const short=s=>String(s).length>34?String(s).slice(0,32)+'…':String(s);
+  // Never insert database-controlled labels directly into tooltip HTML.
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  return {
+    init(){
+      const horizontal=!!data.horizontal;
+      const waterfall=data.type==='waterfall';
+      const series=waterfall?[{name:'Abatere',data:data.steps.map(s=>({x:s.name,y:[Math.min(s.from,s.to),Math.max(s.from,s.to)],fillColor:s.color}))}]:data.series;
+      chart=new ApexCharts(this.$refs.plot,{
+        ...window.budgetChartOptions,
+        chart:{...window.budgetChartOptions.chart,type:waterfall?'rangeBar':data.type,height:height,stacked:false,parentHeightOffset:0},
+        series,colors:waterfall?['#1E3A8A']:data.colors,
+        legend:{show:false},
+        plotOptions:{bar:{horizontal,columnWidth:'68%',barHeight:'65%',borderRadius:3,rangeBarGroupRows:false}},
+        stroke:{width:waterfall?0:data.series.map(s=>s.type==='line'?2.5:0),curve:'straight'},
+        markers:{size:0},
+        xaxis:horizontal?{labels:{formatter:v=>axis.format(Number(v)/100)},title:{text:'Lei'},axisBorder:{show:false}}:{
+          ...(waterfall?{}:{categories:data.categories}),
+          labels:{rotate:-35,rotateAlways:waterfall,trim:true,hideOverlappingLabels:true,formatter:v=>short(v)},axisBorder:{show:false},axisTicks:{show:false}
+        },
+        yaxis:horizontal?{labels:{maxWidth:180,formatter:v=>short(v)}}:{title:{text:'Lei'},labels:{formatter:v=>axis.format(v/100)}},
+        tooltip:waterfall?{shared:false,intersect:true,custom:({dataPointIndex})=>{
+          const s=data.steps[dataPointIndex];
+          if(!s)return '';
+          return '<div class="waterfall-tooltip"><strong>'+esc(s.name)+'</strong><div>Valoare: '+esc(fmt(s.delta))+'</div><div>De la '+esc(fmt(s.from))+' la '+esc(fmt(s.to))+'</div></div>';
+        }}:{shared:!horizontal,intersect:horizontal,y:{formatter:fmt},x:{formatter:(_,opts)=>data.categories[opts.dataPointIndex]??''}},
+        annotations:data.month&&!waterfall&&!horizontal?{xaxis:[{x:data.categories[data.month-1],borderColor:'#1E3A8A',label:{text:'Luna selectată',style:{background:'#1E3A8A',color:'#fff'}}}]}:{},
+        responsive:[{breakpoint:767,options:{chart:{height:Math.min(height,300)},xaxis:{labels:{rotate:-45,rotateAlways:true}},yaxis:horizontal?{labels:{maxWidth:105}}:{labels:{formatter:v=>axis.format(v/100)}}}}]
+      });
+      chart.render();
+    },
+    destroy(){if(chart)chart.destroy();chart=null;}
+  };
+};

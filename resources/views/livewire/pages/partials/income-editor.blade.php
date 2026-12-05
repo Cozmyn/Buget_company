@@ -3,18 +3,18 @@
         <div class="form-grid">
             <label>Tip venit<select wire:model.live="form.source" aria-label="Tip venit"><option value="manual">Manual</option><option value="invoice">Factură de vânzare</option></select></label>
             <label>Tip document<select wire:model.live="form.document_type"><option value="normal">Normal</option><option value="storno">Storno</option></select></label>
-            @if($form['source']==='invoice')<label class="full-field">Număr factură<input wire:model="form.invoice_number" maxlength="100"><small class="field-help">Obligatoriu la finalizare.</small></label>@endif
+            @if($form['source']==='invoice')<label class="full-field">Număr factură<input wire:model="form.invoice_number" aria-label="Număr factură" maxlength="100"><small class="field-help">Obligatoriu la finalizare.</small></label>@endif
             @if($form['document_type']==='storno')
                 <label class="full-field">Venitul original<select wire:model="form.original_income_id" required><option value="">Alege documentul</option>@foreach($originals as $o)<option value="{{ $o->id }}">{{ $o->invoice_number??$o->description }} · {{ $o->date->format('d.m.Y') }} · {{ \App\Support\MinorMoney::format($o->amount_minor) }}</option>@endforeach</select></label>
             @endif
-            <label>Data documentului<input type="date" wire:model.live="form.date" required></label>
+            <label>Data documentului<input type="date" wire:model.live="form.date" aria-label="Data documentului" required></label>
             <label>Data încasării (opțional)<input type="date" wire:model.live="form.received_date"></label>
-            <label class="full-field">Client (opțional)<select wire:model="form.customer_id"><option value="">Fără client</option>@foreach($customers->where('active',true) as $customer)<option value="{{ $customer->id }}">{{ $customer->name }}</option>@endforeach</select></label>
+            <label class="full-field">Client (opțional)<select wire:model="form.customer_id" aria-label="Client (opțional)"><option value="">Fără client</option>@foreach($customers->where('active',true) as $customer)<option value="{{ $customer->id }}">{{ $customer->name }}</option>@endforeach</select></label>
             <label class="full-field">Descriere<input wire:model="form.description" maxlength="255" required></label>
             <x-finance-dimensions prefix="form" category-field="income_category_id" :department-id="$form['department_id']" :departments="$departments" :centers="$centers" :categories="$leafCategories"/>
             <label>Total brut RON<input inputmode="decimal" wire:model.live.debounce.400ms="form.amount" required></label>
             <label>TVA inclus RON<input inputmode="decimal" wire:model.live.debounce.400ms="form.tax"></label>
-            <label>Stare la salvare<select wire:model.live="form.status"><option value="finalized">Finalizat</option><option value="draft">Draft</option><option value="received">Încasat</option></select></label>
+            <label>Stare la salvare<select wire:model.live="form.status" aria-label="Stare la salvare"><option value="finalized">Finalizat</option><option value="draft">Draft</option><option value="received">Încasat</option></select></label>
             @if($form['document_type']==='normal')
                 <label class="full-field income-recurrence-check"><input type="checkbox" wire:model="form.recurring_monthly"> Recurent lunar<small class="field-help">Generează ulterior un draft pentru luna aleasă, fără a înregistra automat o încasare.</small></label>
             @endif

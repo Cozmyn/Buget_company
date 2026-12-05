@@ -34,7 +34,7 @@ final class ReportEngine
     public function names(string $dimension,string $kind='expense'): array {
         return match($dimension){
             'category'=>$this->categoryNames($kind),
-            'supplier'=>[0=>'Fără furnizor',...[]]+Supplier::pluck('name','id')->all(),
+            'supplier'=>[0=>'Fără furnizor']+Supplier::pluck('name','id')->all(),
             'department'=>Department::pluck('name','id')->all(),
             'center'=>CostCenter::query()->join('departments',fn($j)=>$j->on('departments.id','=','cost_centers.department_id')->on('departments.company_id','=','cost_centers.company_id'))
                 ->select('cost_centers.id','cost_centers.name','departments.name as department')->toBase()->get()->mapWithKeys(fn($c)=>[$c->id=>$c->department.' / '.$c->name])->all(),

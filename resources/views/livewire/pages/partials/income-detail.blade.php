@@ -19,7 +19,7 @@
 @elseif(in_array($detail->status,\App\Domain\Income\IncomeRecognition::REALIZED_STATUSES))
     <section class="finance-detail-section"><h3>Data încasării</h3>
         <form class="admin-form finance-line" wire:submit="markReceived">
-            <label>Data încasării<input type="date" wire:model.live="receiptDate" required></label>
+            <label>Data încasării<input type="date" wire:model.live="receiptDate" aria-label="Data încasării" required></label>
             <p class="field-help">Înregistrează doar data efectivă a încasării integrale; nu execută plăți și nu dublează venitul. @if($recognitionColumn==='received_date') Realizatul se mută în luna încasării. @endif</p>
             <button type="submit" class="primary-button income-primary">Salvează data încasării</button>
             @if($detail->received_date)<button type="button" class="secondary-button" wire:click="clearReceipt" wire:confirm="Elimini data încasării?">Elimină data încasării</button>@endif
@@ -28,7 +28,7 @@
     @if($detail->recurring_monthly)
         <section class="finance-detail-section"><h3><x-icon name="repeat"/> Recurență lunară</h3>
             <form class="admin-form finance-line" wire:submit="generateRecurring">
-                <label>Luna apariției<input type="month" wire:model="recurrenceMonth" required></label>
+                <label>Luna apariției<input type="month" wire:model="recurrenceMonth" aria-label="Luna apariției" required></label>
                 <p class="field-help">Generează un draft unic pentru luna selectată, cu aceleași valori și dimensiuni. Fără număr de factură inventat, încasare sau document copiat.</p>
                 <button type="submit" class="primary-button income-primary">Generează draft lunar</button>
                 <button type="button" class="secondary-button" wire:click="stopRecurrence" wire:confirm="Oprești generarea viitoare? Documentele existente rămân.">Oprește recurența</button>
