@@ -9,6 +9,7 @@ final class BudgetAmounts
     // An explicit bound also keeps browser integer totals precise for a full grid.
     public const MAX_CELL=999999999999; // 9,999,999,999.99 RON
     public static function parse(mixed $value): int {
+        if($value===null) return 0;
         if(!is_string($value) && !is_int($value)) throw ValidationException::withMessages(['budget'=>'Suma nu este validă.']);
         $value=trim((string)$value);
         if($value==='') return 0;

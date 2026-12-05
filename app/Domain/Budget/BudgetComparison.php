@@ -69,7 +69,7 @@ final class BudgetComparison
         $groups=[]; $totalPlan=0; $totalActual=0;
         foreach($categories as $id=>$category) {
             $p=$planned[$id]??0; $a=$actual[$id]??0;
-            if($p===0 && $a===0) continue;
+            if($p===0 && $a===0 && !array_key_exists($id,$actual)) continue;
             $parent=$category->parent_id?$categories->get($category->parent_id):null;
             $hasChildren=$categories->contains(fn($c)=>(int)$c->parent_id===(int)$id);
             $group=$parent??($hasChildren?$category:null);

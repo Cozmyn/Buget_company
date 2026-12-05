@@ -1,7 +1,7 @@
 <?php
 namespace Database\Seeders;
 use App\Actions\Fortify\CreateNewUser;
-use App\Models\{BudgetYear,BudgetLine,Department,CostCenter,ExpenseCategory,Supplier,Invoice,InvoiceLine,InvoiceLineAllocation};
+use App\Models\{BudgetYear,BudgetLine,Department,CostCenter,ExpenseCategory,Supplier,Invoice,InvoiceLine,InvoiceLineAllocation,Income,IncomeCategory,Customer};
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +20,7 @@ final class DemoSeeder extends Seeder
             try {
                 $year=now()->year;
                 $budget=BudgetYear::create(['year'=>$year]);
+                $previous=BudgetYear::create(['year'=>$year-1]);
                 $groups=[
                     ['Operațiuni','Producție','Materii prime','Materiale Nord (DEMO)',2200000],
                     ['Resurse umane','Personal','Salarii','Servicii Personal (DEMO)',4500000],
@@ -40,9 +41,39 @@ final class DemoSeeder extends Seeder
                         $factor=[91,104,97,88,113,99,95,108,94,101,92,106][($month+$g-1)%12];
                         $actual=intdiv($planned*$factor,100);
                         BudgetLine::create([...$dims,'budget_year_id'=>$budget->id,'month'=>$month,'amount_minor'=>$planned]);
+                        BudgetLine::create([...$dims,'budget_year_id'=>$previous->id,'month'=>$month,'amount_minor'=>intdiv($planned*94,100)]);
                         $invoice=Invoice::create(['supplier_id'=>$supplier->id,'number'=>sprintf('DEMO-%d-%02d',$g,$month),'invoice_date'=>sprintf('%04d-%02d-05',$year,$month),'due_date'=>sprintf('%04d-%02d-20',$year,$month),'currency'=>'RON','subtotal_minor'=>$actual,'tax_minor'=>0,'total_minor'=>$actual,'status'=>$month===12?'finalized':'paid']);
                         $line=InvoiceLine::create([...$dims,'invoice_id'=>$invoice->id,'description'=>$categoryName,'quantity'=>'1.0000','unit_price_minor'=>$actual,'subtotal_minor'=>$actual,'tax_minor'=>0,'total_minor'=>$actual]);
                         InvoiceLineAllocation::create(['invoice_line_id'=>$line->id,'year'=>$year,'month'=>$month,'amount_minor'=>$actual]);
+                    }
+                }
+                // Rich local-only planning fixture in the default department and center.
+                $department=Department::where('name','Administrativ')->firstOrFail();
+                $center=CostCenter::where('name','Sediu')->where('department_id',$department->id)->firstOrFail();
+                $supplier=Supplier::create(['name'=>'Servicii Sediu (DEMO)']);
+                foreach(['Utilități birou'=>340000,'Consumabile birou'=>125000,'Curățenie'=>210000,'Licențe software'=>265000,'Mentenanță IT'=>180000] as $categoryName=>$base){
+                    $category=ExpenseCategory::where('name',$categoryName)->firstOrFail();
+                    $dims=['department_id'=>$department->id,'cost_center_id'=>$center->id,'expense_category_id'=>$category->id];
+                    foreach(range(1,12) as $month){
+                        $planned=$base+intdiv($base*($month-1),72);
+                        $actual=intdiv($planned*[87,101,108,94,105,82,92,115,96,98,91,107][($month+$category->id)%12],100);
+                        BudgetLine::create([...$dims,'budget_year_id'=>$budget->id,'month'=>$month,'amount_minor'=>$planned]);
+                        BudgetLine::create([...$dims,'budget_year_id'=>$previous->id,'month'=>$month,'amount_minor'=>intdiv($planned*94,100)]);
+                        $invoice=Invoice::create(['supplier_id'=>$supplier->id,'number'=>'DEMO-S-'.$category->id.'-'.$month,'invoice_date'=>sprintf('%04d-%02d-05',$year,$month),'due_date'=>sprintf('%04d-%02d-20',$year,$month),'currency'=>'RON','subtotal_minor'=>$actual,'tax_minor'=>0,'total_minor'=>$actual,'status'=>'finalized']);
+                        $line=InvoiceLine::create([...$dims,'invoice_id'=>$invoice->id,'description'=>$categoryName,'quantity'=>'1.0000','unit_price_minor'=>$actual,'subtotal_minor'=>$actual,'tax_minor'=>0,'total_minor'=>$actual]);
+                        InvoiceLineAllocation::create(['invoice_line_id'=>$line->id,'year'=>$year,'month'=>$month,'amount_minor'=>$actual]);
+                    }
+                }
+                $customer=Customer::create(['name'=>'Partener Comercial (DEMO)']);
+                foreach(['Vânzări servicii'=>17000000,'Contracte lunare / abonamente'=>6500000] as $categoryName=>$base){
+                    $category=IncomeCategory::where('name',$categoryName)->firstOrFail();
+                    $dims=['department_id'=>$department->id,'cost_center_id'=>$center->id,'income_category_id'=>$category->id];
+                    foreach(range(1,12) as $month){
+                        $planned=$base+intdiv($base*($month-1),60);
+                        $actual=intdiv($planned*[96,108,94,102,105,98,111,93,104,101,97,109][$month-1],100);
+                        BudgetLine::create([...$dims,'budget_year_id'=>$budget->id,'month'=>$month,'amount_minor'=>$planned]);
+                        BudgetLine::create([...$dims,'budget_year_id'=>$previous->id,'month'=>$month,'amount_minor'=>intdiv($planned*94,100)]);
+                        Income::create([...$dims,'customer_id'=>$customer->id,'source'=>'invoice','invoice_number'=>'DEMO-V-'.$category->id.'-'.$month,'date'=>sprintf('%04d-%02d-10',$year,$month),'received_date'=>$month<12?sprintf('%04d-%02d-25',$year,$month):null,'description'=>$categoryName,'amount_minor'=>$actual,'tax_minor'=>0,'status'=>'finalized']);
                     }
                 }
             } finally { Auth::forgetGuards(); }

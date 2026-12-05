@@ -75,8 +75,8 @@
                             @endphp
                             <tbody wire:key="grid-{{ $loadedYear }}-{{ $kind }}-{{ $departmentId }}-{{ $centerId }}-{{ $g['id'] }}" x-data="{open:{{ $expanded||$loop->first?'true':'false' }}}">
                                 <tr class="budget-group-row"><th scope="row" class="budget-sticky"><button type="button" class="budget-group-button" @click="open=!open" :aria-expanded="open.toString()"><span x-show="open"><x-icon name="chevron-down"/></span><span x-cloak x-show="!open"><x-icon name="chevron-right"/></span><span>{{ $g['name'] }}</span></button></th>
-                                @foreach(range(1,12) as $month)<td data-month="{{ $months[$month-1] }}" data-group-total="{{ $g['id'] }}:{{ $month }}">—</td>@endforeach
-                                <td class="budget-total-column" data-group-total="{{ $g['id'] }}:annual">—</td></tr>
+                                @foreach(range(1,12) as $month)<td data-month="{{ $months[$month-1] }}" wire:ignore data-group-total="{{ $g['id'] }}:{{ $month }}">—</td>@endforeach
+                                <td class="budget-total-column" wire:ignore data-group-total="{{ $g['id'] }}:annual">—</td></tr>
                                 @foreach($g['rows'] as $row)
                                     <tr x-show="open" class="budget-data-row" wire:key="grid-row-{{ $loadedYear }}-{{ $kind }}-{{ $departmentId }}-{{ $centerId }}-{{ $row['key'] }}">
                                         <th scope="row" class="budget-sticky"><span>{{ $row['name'] }}</span>@if(!$row['active'])<small>Inactivă</small>@endif</th>
@@ -86,12 +86,12 @@
                                                 <input type="text" inputmode="decimal" maxlength="24" autocomplete="off" placeholder="0,00" wire:model="cells.{{ $row['key'] }}.{{ $month }}" data-budget-cell data-group="{{ $g['id'] }}" data-row="{{ $row['key'] }}" data-month-index="{{ $month }}" aria-label="{{ $row['name'] }} {{ $months[$month-1] }}" @disabled($locked)>
                                             </td>
                                         @endforeach
-                                        <td class="budget-total-column" data-row-total="{{ $row['key'] }}" data-month="Total anual">—</td>
+                                        <td class="budget-total-column" wire:ignore data-row-total="{{ $row['key'] }}" data-month="Total anual">—</td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         @endforeach
-                        <tfoot><tr class="budget-grand-row"><th scope="row" class="budget-sticky">TOTAL {{ $kind==='expense'?'CHELTUIELI':'VENITURI' }}</th>@foreach(range(1,12) as $month)<td data-month="{{ $months[$month-1] }}" data-grand-total="{{ $month }}">—</td>@endforeach<td class="budget-total-column" data-grand-total="annual" data-month="Total anual">—</td></tr></tfoot>
+                        <tfoot><tr class="budget-grand-row"><th scope="row" class="budget-sticky">TOTAL {{ $kind==='expense'?'CHELTUIELI':'VENITURI' }}</th>@foreach(range(1,12) as $month)<td data-month="{{ $months[$month-1] }}" wire:ignore data-grand-total="{{ $month }}">—</td>@endforeach<td class="budget-total-column" wire:ignore data-grand-total="annual" data-month="Total anual">—</td></tr></tfoot>
                     </table>
                 </div>
                 @endif
