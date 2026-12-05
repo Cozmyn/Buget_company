@@ -66,6 +66,7 @@ final class BudgetGrid extends Workspace
             $this->revision=$snapshot['revision']; $this->archived=$snapshot['archived'];
         }
         $this->initialHash=$this->hashDraft();
+        $this->dispatch('budget-grid-refresh');
         $this->detailCategory=null; $this->drawerPage=1;
     }
 
@@ -128,6 +129,7 @@ final class BudgetGrid extends Workspace
     public function copyPrevious(): void {
         $this->requireEditor();
         $this->cells=app(BudgetPlan::class)->previous($this->scope(),$this->revision,$this->cells);
+        $this->dispatch('budget-grid-refresh');
         $this->dispatch('toast',message:'Anul precedent a fost copiat în grilă. Apasă Salvează.');
     }
     public function openImport(): void { $this->requireEditor(); $this->importOpen=true; $this->csvFile=null; }
@@ -138,7 +140,7 @@ final class BudgetGrid extends Workspace
         $service=app(BudgetPlan::class);
         $service->validateDraft($snapshot,$this->cells);
         $this->cells=app(BudgetCsv::class)->import($this->csvFile->get(),$snapshot,$this->cells);
-        $this->closeImport(); $this->dispatch('toast',message:'CSV importat în grilă. Verifică sumele și salvează.');
+        $this->closeImport(); $this->dispatch('budget-grid-refresh'); $this->dispatch('toast',message:'CSV importat în grilă. Verifică sumele și salvează.');
     }
     public function csvTemplate() {
         $snapshot=$this->requireEditor();
@@ -161,6 +163,7 @@ final class BudgetGrid extends Workspace
         $amount=BudgetAmounts::parse($this->annualAmount);
         foreach(BudgetAmounts::spread($amount,$fixed) as $month=>$value) $this->cells[$key][$month]=BudgetAmounts::input($value);
         $this->closeDistribution();
+        $this->dispatch('budget-grid-refresh');
         $this->dispatch('toast',message:'Totalul anual a fost distribuit în lunile deschise.');
     }
     public function changeMonthLock(bool $closed): void {

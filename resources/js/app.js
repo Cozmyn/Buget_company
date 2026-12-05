@@ -36,3 +36,65 @@ window.budgetExpenseChart = function(data) {
     destroy() { if (chart) chart.destroy(); chart=null; }
   };
 };
+
+
+/* Exact integer client totals for the editable grid; server validates again on save. */
+window.budgetGrid = function () {
+  const maxCell=999999999999n;
+  const parse = raw => {
+    let v=String(raw).trim();
+    if(v==='')return 0n;
+    if(/^[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]+$/.test(v))v=v.replace(/\./g,'');
+    const m=/^([0-9]+)(?:[.,]([0-9]+))?$/.exec(v);
+    if(!m)return null;
+    const frac=m[2]||'';
+    const value=BigInt(m[1])*100n+BigInt(frac.slice(0,2).padEnd(2,'0'))+(frac.length>2&&frac[2]>='5'?1n:0n);
+    return value<=maxCell?value:null;
+  };
+  const display = value => {
+    const s=value.toString().padStart(3,'0');
+    return s.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+s.slice(-2);
+  };
+  return {
+    dirty:false,
+    navHandler:null,
+    unloadHandler:null,
+    init() {
+      this.navHandler=e=>{if(this.dirty&&!window.confirm('Ai modificări nesalvate. Renunți la ele?'))e.preventDefault();};
+      this.unloadHandler=e=>{if(this.dirty){e.preventDefault();e.returnValue='';}};
+      document.addEventListener('livewire:navigate',this.navHandler);
+      window.addEventListener('beforeunload',this.unloadHandler);
+      this.$nextTick(()=>this.refresh());
+    },
+    destroy(){
+      document.removeEventListener('livewire:navigate',this.navHandler);
+      window.removeEventListener('beforeunload',this.unloadHandler);
+    },
+    refresh(){
+      this.dirty=this.$el.dataset.serverDirty==='1';
+      this.recalculate();
+    },
+    recalculate(){
+      const totals=new Map(), invalid=new Set();
+      const add=(key,value)=>{
+        if(value===null){invalid.add(key);return;}
+        totals.set(key,(totals.get(key)||0n)+value);
+      };
+      this.$el.querySelectorAll('[data-budget-cell]').forEach(el=>{
+        const value=parse(el.value);
+        el.classList.toggle('invalid',value===null);
+        el.setAttribute('aria-invalid',value===null?'true':'false');
+        const {group,row,monthIndex}=el.dataset;
+        ['r:'+row,'g:'+group+':'+monthIndex,'g:'+group+':annual','t:'+monthIndex,'t:annual'].forEach(key=>add(key,value));
+      });
+      const write=(selector,attr,prefix)=>this.$el.querySelectorAll(selector).forEach(el=>{
+        const key=prefix+el.dataset[attr];
+        el.textContent=invalid.has(key)?'—':display(totals.get(key)||0n);
+      });
+      write('[data-row-total]','rowTotal','r:');
+      write('[data-group-total]','groupTotal','g:');
+      write('[data-grand-total]','grandTotal','t:');
+    },
+    changed(e){if(e.target.matches('[data-budget-cell]')){this.dirty=true;this.recalculate();}}
+  };
+};
