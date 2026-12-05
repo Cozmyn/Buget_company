@@ -18,7 +18,7 @@ final class OrphanDocuments
     public function remove(int $company,string $path,bool $apply=true,?int $olderThan=null): bool {
         if(!$this->valid($company,$path)) return false;
         return DB::transaction(function() use($company,$path,$apply,$olderThan){
-            if(!Company::whereKey($company)->lockForUpdate()->exists()) return false;
+            if(!Company::whereKey($company)->lockForUpdate()->first()) return false;
             $disk=Storage::disk(PrivateDocuments::DISK);
             if(!$disk->exists($path)||($olderThan!==null&&$disk->lastModified($path)>$olderThan)||$this->referenced($path)) return false;
             if($apply) return $disk->delete($path);

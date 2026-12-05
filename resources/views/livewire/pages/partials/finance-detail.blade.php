@@ -1,4 +1,5 @@
 <div class="finance-detail-heading"><div><strong>{{ $type==='invoices'?$detail->number:$detail->description }}</strong><p>{{ $suppliers->firstWhere('id',$detail->supplier_id)?->name??'Fără furnizor' }} · {{ ($type==='invoices'?$detail->invoice_date:$detail->date)->format('d.m.Y') }}</p></div><x-finance-status :status="$detail->status" :type="$detail->document_type"/></div>
+<x-closed-period-warning :periods="$closedPeriods"/>
 @if($detail->status==='draft')
     <button class="secondary-button action-button" wire:click="editDraft"><x-icon name="pencil"/>Editează / finalizează draftul</button>
 @endif
@@ -22,7 +23,7 @@
             <article class="budget-document">
                 <div class="budget-document-top"><strong>{{ $line->description }}</strong><strong>{{ str_replace(' lei',' '.$detail->currency,\App\Support\MinorMoney::format($line->total_minor)) }}</strong></div>
                 <p>{{ $categories->firstWhere('id',$line->expense_category_id)?->name }} · {{ $centers->firstWhere('id',$line->cost_center_id)?->name }} · {{ $line->quantity }} × {{ str_replace(' lei',' '.$detail->currency,\App\Support\MinorMoney::format($line->unit_price_minor)) }}</p>
-                @foreach($allocations->get($line->id,collect()) as $a)<div class="finance-compact-row"><span>{{ sprintf('%02d.%04d',$a->month,$a->year) }}</span><strong>{{ \App\Support\MinorMoney::format($a->amount_minor) }}</strong></div>@endforeach
+                @foreach($allocations->get($line->id,collect()) as $a)<div class="finance-compact-row"><span>{{ sprintf('%02d.%04d',$a->month,$a->year) }}</span><strong>{{ \App\Support\MinorMoney::format($a->amount_minor) }} brut · {{ \App\Support\MinorMoney::format($a->net_amount_minor) }} net</strong></div>@endforeach
             </article>
         @endforeach
     </section>

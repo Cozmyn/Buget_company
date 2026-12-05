@@ -1,3 +1,4 @@
+<x-closed-period-warning :periods="$closedPeriods"/>
 <div class="finance-wizard-layout">
     <form class="admin-form" wire:submit="saveExpense">
         <div class="form-grid">
@@ -9,7 +10,7 @@
             </select></label>
             <x-finance-dimensions prefix="manual" :department-id="$manual['department_id']" :departments="$departments" :centers="$centers" :categories="$leafCategories"/>
             <label>Total brut RON<input inputmode="decimal" wire:model.live.debounce.400ms="manual.amount" required></label>
-            <label>TVA inclus RON<input inputmode="decimal" wire:model="manual.tax"></label>
+            <label>TVA inclus RON<input inputmode="decimal" wire:model.live.debounce.400ms="manual.tax"></label>
             <label>Stare<select wire:model.live="manual.status" aria-label="Stare cheltuială"><option value="finalized">Finalizată</option><option value="draft">Draft</option></select></label>
             <label>Tip document<select wire:model.live="manual.document_type" aria-label="Tip cheltuială"><option value="normal">Normal</option><option value="storno">Storno</option></select></label>
             @if($manual['document_type']==='storno')

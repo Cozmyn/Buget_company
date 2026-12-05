@@ -1,7 +1,7 @@
 @props(['impact','categories','departments','centers','draft'=>false])
 <aside class="finance-impact" aria-label="Impact bugetar">
     <h3><x-icon name="gauge"/> Impact bugetar</h3>
-    <p>Simulare pe categoria, centrul de cost și luna alocării. Valorile sunt în RON, inclusiv TVA.</p>
+    <p>Simulare pe categoria, centrul de cost și luna alocării. Valorile sunt în RON · {{ app(\App\Domain\Finance\StatisticalBasis::class)->label() }}.</p>
     @if($draft)
         <p class="finance-note">Draftul nu consumă bugetul. Simularea arată impactul după finalizare.</p>
     @endif

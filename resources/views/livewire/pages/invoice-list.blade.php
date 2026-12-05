@@ -11,12 +11,12 @@
         <button type="button" wire:click="setType('manual')" @class(['selected'=>$type==='manual']) aria-pressed="{{ $type==='manual'?'true':'false' }}"><x-icon name="wallet"/>Cheltuieli manuale</button>
     </div>
     <div class="finance-totals">
-        @foreach($type==='invoices'?['billed'=>['Total facturat net de stornări','receipt-text','expense'],'paid'=>['Total plătit','check-circle','actual'],'remaining'=>['Rest de plată','clock','actual']]:['billed'=>['Cheltuieli brute realizate','wallet','expense'],'paid'=>['TVA inclus','calculator','actual'],'remaining'=>['Valoare fără TVA','receipt-text','actual']] as $key=>$metric)
+        @foreach($type==='invoices'?['billed'=>['Total brut după stornări','receipt-text','expense'],'paid'=>['Total plătit','check-circle','actual'],'remaining'=>['Rest de plată','clock','actual']]:['billed'=>['Cheltuieli brute realizate','wallet','expense'],'paid'=>['TVA inclus','calculator','actual'],'remaining'=>['Valoare fără TVA','receipt-text','actual']] as $key=>$metric)
             <article class="card finance-metric"><span class="kpi-icon {{ $metric[2] }}"><x-icon :name="$metric[1]"/></span><span>{{ $metric[0] }}</span><strong class="{{ $metric[2] }}">{{ \App\Support\MinorMoney::format($totals[$key]) }}</strong><small>Documente finalizate din selecție</small></article>
         @endforeach
     </div>
     <section class="card finance-list">
-        <div class="section-heading"><div><h2>{{ $type==='invoices'?'Facturi':'Cheltuieli manuale' }}</h2><p>{{ $records->total() }} documente · {{ $type==='invoices'?'Totalurile listei reprezintă documentele integrale selectate; realizatul bugetar folosește alocările lunare.':'Sume atribuite lunii de buget.' }}</p></div></div>
+        <div class="section-heading"><div><h2>{{ $type==='invoices'?'Facturi':'Cheltuieli manuale' }}</h2><p>{{ $records->total() }} documente · {{ $type==='invoices'?'Totalurile listei reprezintă documentele integrale selectate; realizatul bugetar folosește alocările lunare și baza TVA din Setări.':'Sume atribuite lunii de buget.' }}</p></div></div>
         <div class="finance-filters">
             <label class="search-control"><x-icon name="search"/><input type="search" wire:model.live.debounce.300ms="filters.search" aria-label="Caută documente" placeholder="Caută documente" maxlength="100"></label>
             <label><span>Furnizor</span><select wire:model.live="filters.supplier" aria-label="Filtru furnizor"><option value="">Toți</option>
@@ -33,7 +33,7 @@
             </select></label>
             <label><span>Stare</span><select wire:model.live="filters.status" aria-label="Filtru stare"><option value="">Toate</option>
                 @foreach($statuses as $key=>$label)
-                    @if($type==='invoices'||!in_array($key,['paid','partially_paid']))
+                    @if($type==='invoices'||!in_array($key,['paid','partially_paid','fully_credited']))
                         <option value="{{ $key }}">{{ $label }}</option>
                     @endif
                 @endforeach

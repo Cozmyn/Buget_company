@@ -14,6 +14,7 @@ final class Income extends CompanyRecord
             \App\Domain\Finance\DocumentType::from($record->document_type);
             \App\Support\MinorMoney::total($record->getAttributes()['amount_minor']??null);
             \App\Support\MinorMoney::total($record->getAttributes()['tax_minor']??0);
+            if(($record->tax_minor??0)>$record->amount_minor) throw new \InvalidArgumentException('TVA depășește totalul brut.');
         });
     }
 }

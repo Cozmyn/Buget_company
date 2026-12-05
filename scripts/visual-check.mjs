@@ -230,7 +230,7 @@ try {
     await manual.getByRole('button',{name:'Salvează cheltuiala',exact:true}).click();
     const expense=page.getByRole('dialog',{name:'Detaliu cheltuială'});
     await expense.waitFor();
-    await expense.getByText('Manual browser '+label,{exact:true}).waitFor();
+    await expense.locator('.finance-detail-heading').getByText('Manual browser '+label,{exact:true}).waitFor();
     await page.screenshot({path:'artifacts/screenshots/'+label+'-manual-expense.png',fullPage:false});
     await expense.getByRole('button',{name:'Închide',exact:true}).click();
     await expense.waitFor({state:'hidden'});

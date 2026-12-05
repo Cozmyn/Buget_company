@@ -29,6 +29,7 @@
         <footer class="editor-actions"><button type="button" class="secondary-button" wire:click="closePanel">Renunță</button><button type="submit" class="primary-button">Continuă la linii</button></footer>
     </form>
 @else
+    @if($step===3)<x-closed-period-warning :periods="$closedPeriods"/>@endif
     <div class="finance-wizard-layout">
         <form class="admin-form finance-wizard-main" wire:key="invoice-form-step-{{ $step }}" wire:submit="{{ $step===2?'nextStep':'saveInvoice' }}">
             @foreach($lines as $i=>$line)
@@ -54,7 +55,7 @@
                         @foreach($line['allocations'] as $j=>$allocation)
                             <div class="finance-allocation-row" wire:key="allocation-{{ $i }}-{{ $j }}">
                                 <label>Lună<input type="month" wire:model.live="lines.{{ $i }}.allocations.{{ $j }}.period" aria-label="Lună alocare {{ $i+1 }}-{{ $j+1 }}" required></label>
-                                <label>Sumă RON<input inputmode="decimal" wire:model.live.debounce.400ms="lines.{{ $i }}.allocations.{{ $j }}.amount" aria-label="Sumă alocare {{ $i+1 }}-{{ $j+1 }}" required></label>
+                                <label>Sumă brută RON<input inputmode="decimal" wire:model.live.debounce.400ms="lines.{{ $i }}.allocations.{{ $j }}.amount" aria-label="Sumă alocare {{ $i+1 }}-{{ $j+1 }}" required></label>
                                 <button type="button" class="icon-button" wire:click="removeAllocation({{ $i }},{{ $j }})" aria-label="Elimină alocare" @disabled(count($line['allocations'])<=1)><x-icon name="trash-2"/></button>
                             </div>
                         @endforeach
@@ -92,7 +93,8 @@
                         @foreach(['subtotal_minor'=>'Subtotal','tax_minor'=>'TVA','total_minor'=>'Total brut'] as $key=>$label)
                             <div><dt>{{ $label }}</dt><dd>{{ str_replace(' lei',' '.$header['currency'],\App\Support\MinorMoney::format($prepared['header'][$key])) }}</dd></div>
                         @endforeach
-                        <div class="finance-impact-total"><dt>Valoare bugetară</dt><dd>{{ \App\Support\MinorMoney::format($prepared['ron']) }}</dd></div>
+                        <div><dt>Alocări brute RON</dt><dd>{{ \App\Support\MinorMoney::format($prepared['ron']) }}</dd></div>
+                        <div class="finance-impact-total"><dt>Valoare statistică ({{ app(\App\Domain\Finance\StatisticalBasis::class)->mode()==='net'?'net':'brut' }})</dt><dd>{{ \App\Support\MinorMoney::format(app(\App\Domain\Finance\StatisticalBasis::class)->mode()==='net'?array_sum(array_column($prepared['lines'],'net_ron')):$prepared['ron']) }}</dd></div>
                     </dl>
                 @else
                     <p>{{ $previewError??'Completează liniile pentru calculul totalului.' }}</p>
@@ -101,7 +103,7 @@
             @if($step===3)
                 <x-finance-impact :impact="$impact" :categories="$categories" :departments="$departments" :centers="$centers" :draft="$header['status']==='draft'"/>
             @else
-                <p class="finance-note">În pasul următor, repartizezi suma în RON și vezi impactul înainte de salvare.</p>
+                <p class="finance-note">În pasul următor, repartizezi suma brută în RON și vezi impactul înainte de salvare.</p>
             @endif
         </div>
     </div>

@@ -62,7 +62,7 @@
                         <button class="primary-button action-button" type="button" wire:click="save" wire:loading.attr="disabled" wire:target="save" @disabled(!$editable)><x-icon name="save"/>Salvează</button>
                     </div>
                 </div>
-                <div class="budget-grid-note"><x-icon name="info"/> Introdu sumele în lei, de exemplu 1250,50. Tab trece la celula următoare; valorile goale reprezintă zero. Totalurile se actualizează imediat.</div>
+                <div class="budget-grid-note"><x-icon name="info"/> Bază statistică: {{ app(\App\Domain\Finance\StatisticalBasis::class)->label() }}. Introdu sumele în lei, de exemplu 1250,50. Tab trece la celula următoare; valorile goale reprezintă zero. Totalurile se actualizează imediat.</div>
                 @if(!$groups)
                     <div class="empty-state"><x-icon name="tags"/><h3>Nu există categorii disponibile.</h3><p>Configurează categoriile active în nomenclatoare.</p><a class="primary-button" href="{{ route('workspace.nomenclatoare') }}" wire:navigate>Deschide nomenclatoarele</a></div>
                 @else

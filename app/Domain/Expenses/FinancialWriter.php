@@ -119,6 +119,9 @@ final class FinancialWriter
                     if($ronTotal($items,$creditAllocations,'net_amount_minor')>$ronTotal($source[$key],$sourceAllocations,'net_amount_minor')) $this->fail('Stornările depășesc alocarea netă originală în RON.');
                     if($ronTotal($items,$creditAllocations)>$ronTotal($source[$key],$sourceAllocations)) $this->fail('Stornările depășesc alocarea originală în RON din cauza rotunjirii valutare. Verifică repartizarea liniilor.');
                 }
+                if($this->credited($original)===$original->total_minor) foreach($source as $key=>$items){
+                    foreach(['amount_minor','net_amount_minor'] as $column) if($ronTotal($items,$sourceAllocations,$column)!==$ronTotal($corrected->get($key,collect()),$creditAllocations,$column)) $this->fail('Stornarea integrală trebuie să compenseze exact alocările brute și nete în RON.');
+                }
                 $this->refreshStatus($original);
             }
             return $invoice->fresh();

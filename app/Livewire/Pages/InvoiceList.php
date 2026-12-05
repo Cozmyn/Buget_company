@@ -29,7 +29,7 @@ final class InvoiceList extends Workspace
     public array $manual=[];
     public array $payment=[];
     public array $removeAttachments=[];
-    public ?int $replaceAttachment=null;
+    public string $replaceAttachment='';
     public bool $removeManualAttachment=false;
     public $attachment=null;
     public $paymentAttachment=null;
@@ -45,7 +45,7 @@ final class InvoiceList extends Workspace
         $this->lines=[$this->newLine()];
         $this->manual=['date'=>now()->toDateString(),'period'=>$this->currentMonth(),'description'=>'','supplier_id'=>'','department_id'=>'','cost_center_id'=>'','expense_category_id'=>'','amount'=>'','tax'=>'0','status'=>'finalized','document_type'=>'normal','original_expense_id'=>''];
         $this->payment=['date'=>now()->toDateString(),'amount'=>'','method'=>'transfer','account'=>'','note'=>''];
-        $this->attachment=null;$this->paymentAttachment=null;$this->removeAttachments=[];$this->replaceAttachment=null;$this->removeManualAttachment=false;
+        $this->attachment=null;$this->paymentAttachment=null;$this->removeAttachments=[];$this->replaceAttachment='';$this->removeManualAttachment=false;
     }
     public function mount(): void {parent::mount();$this->defaults();}
     #[On('period-changed')]
@@ -122,7 +122,7 @@ final class InvoiceList extends Workspace
     }
     public function saveInvoice(): void {
         $this->requirePanel('invoice');abort_unless($this->step===3,404);
-        $record=app(FinancialWriter::class)->saveInvoice($this->editingId,$this->header,$this->lines,$this->attachment,$this->removeAttachments,$this->replaceAttachment);
+        $record=app(FinancialWriter::class)->saveInvoice($this->editingId,$this->header,$this->lines,$this->attachment,$this->removeAttachments,$this->replaceAttachment===''?null:(int)$this->replaceAttachment);
         $this->type='invoices';$this->closePanel();$this->showDetail($record->id);$this->resetPage();
         $this->dispatch('toast',message:'Factura a fost salvată.');
     }
@@ -184,6 +184,10 @@ final class InvoiceList extends Workspace
         $originalExpenses=$this->panel==='manual'&&($this->manual['document_type']??'')==='storno'?Expense::where('document_type','normal')->where('status','finalized')->latest('date')->limit(200)->get():collect();
         $draftAttachments=$this->panel==='invoice'&&$this->editingId?InvoiceAttachment::where('invoice_id',$this->editingId)->get():collect();
         $draftManualAttachment=$this->panel==='manual'&&$this->editingId?Expense::find($this->editingId)?->attachment_path:null;
+        $basis=app(\App\Domain\Finance\StatisticalBasis::class);
+        $periods=[];
+        if($this->panel==='invoice'&&$this->step===3) foreach($this->lines as $line) foreach(($line['allocations']??[]) as $a) $periods[]=$a['period']??null;
+        if($this->panel==='manual')$periods[]=$this->manual['period']??null;
         $prepared=null;$impact=null;$previewError=null;
         if($this->panel==='invoice'&&$this->step>=2){
             try{
@@ -194,9 +198,11 @@ final class InvoiceList extends Workspace
             try{
                 $dims=app(FinancialWriter::class)->dimensions($this->manual);
                 $amount=InvoiceMath::money($this->manual['amount']??'');
+                $tax=InvoiceMath::money($this->manual['tax']??'0');
+                if($tax>$amount)throw new \InvalidArgumentException('TVA invalid.');
                 if(!preg_match('/\A(20[0-9]{2}|2100)-(0[1-9]|1[0-2])\z/',(string)($this->manual['period']??''))) throw new \InvalidArgumentException('Perioadă invalidă.');
                 [$y,$m]=array_map('intval',explode('-',$this->manual['period']));
-                $impact=app(BudgetImpact::class)->preview(['header'=>['document_type'=>$this->manual['document_type']],'lines'=>[['data'=>$dims,'allocations'=>[['year'=>$y,'month'=>$m,'amount_minor'=>$amount]]]]]);
+                $impact=app(BudgetImpact::class)->preview(['header'=>['document_type'=>$this->manual['document_type']],'lines'=>[['data'=>$dims,'allocations'=>[['year'=>$y,'month'=>$m,'amount_minor'=>$amount,'net_amount_minor'=>$amount-$tax]]]]]);
             }catch(\InvalidArgumentException|ValidationException|\ErrorException|\TypeError $e){}
         }
         $detail=null;$detailLines=collect();$allocations=collect();$payments=collect();$attachments=collect();$balance=null;$history=null;
@@ -206,12 +212,15 @@ final class InvoiceList extends Workspace
             if($this->type==='invoices'){
                 $detailLines=InvoiceLine::where('invoice_id',$detail->id)->orderBy('id')->get();
                 $allocations=InvoiceLineAllocation::whereIn('invoice_line_id',$detailLines->pluck('id'))->orderBy('year')->orderBy('month')->get()->groupBy('invoice_line_id');
+                $periods=$allocations->flatten(1)->map(fn($a)=>sprintf('%04d-%02d',$a->year,$a->month))->all();
                 $payments=InvoicePayment::where('invoice_id',$detail->id)->orderByDesc('date')->get();
                 $attachments=InvoiceAttachment::where('invoice_id',$detail->id)->get();
                 $balance=app(FinancialWriter::class)->balance($detail);
             }
+            if($this->type==='manual')$periods=[sprintf('%04d-%02d',$detail->year,$detail->month)];
             $history=$ledger->history($this->type,$detail->id);
         }
-        return $data+compact('suppliers','departments','centers','categories','leafCategories','originalInvoices','originalExpenses','prepared','impact','previewError','draftAttachments','draftManualAttachment','detail','detailLines','allocations','payments','attachments','balance','history')+['statuses'=>ExpenseLedger::STATUSES];
+        $closedPeriods=app(\App\Domain\Budget\ClosedBudgetMonths::class)->matching($periods);
+        return $data+compact('suppliers','departments','centers','categories','leafCategories','originalInvoices','originalExpenses','prepared','impact','previewError','draftAttachments','draftManualAttachment','closedPeriods','detail','detailLines','allocations','payments','attachments','balance','history')+['statuses'=>ExpenseLedger::STATUSES];
     }
 }
