@@ -88,6 +88,19 @@ final class ExpenseWorkflowTest extends TestCase
         $this->assertSame(134000,$q->forPeriod($p)->actual);
         $this->assertSame(0,$w->balance($inv->fresh())['credit_balance']);
     }
+    public function test_credit_notes_cannot_over_reverse_ron_due_to_per_line_fx_rounding(): void {
+        $this->admin();$d=$this->fixture();$w=app(FinancialWriter::class);
+        // Original 0.02 EUR at 0.5 RON/EUR = 0.01 RON.
+        // Two separate 0.01 EUR credits would each round to 0.01 RON.
+        $h=$this->header($d,['currency'=>'EUR','rate'=>'0,5']);
+        $original=$w->saveInvoice(null,$h,[$this->line($d,'0,02','0',[['period'=>'2026-03','amount'=>'0,01']])]);
+        $credit=[...$h,'number'=>'ST-01','document_type'=>'storno','original_invoice_id'=>$original->id];
+        $line=$this->line($d,'0,01','0',[['period'=>'2026-03','amount'=>'0,01']]);
+        $w->saveInvoice(null,$credit,[$line]);
+        $this->fails(fn()=>$w->saveInvoice(null,[...$credit,'number'=>'ST-02'],[$line]));
+        $this->assertSame(2,Invoice::count());
+        $this->assertSame(0,app(ExpenseVarianceQuery::class)->forPeriod(new Period(2026,3))->actual);
+    }
     public function test_invalid_allocation_duplicate_number_and_foreign_dimensions_do_not_write(): void {
         $a=$this->admin();$d=$this->fixture();$w=app(FinancialWriter::class);
         $this->fails(fn()=>$w->saveInvoice(null,$this->header($d),[$this->line($d,'1000','19',[['period'=>'2026-03','amount'=>'100']])]));
@@ -132,6 +145,9 @@ final class ExpenseWorkflowTest extends TestCase
         $this->admin('b@example.test');
         foreach($documents as $type=>[$id,$path])$this->get(route('documents.download',[$type,$id]))->assertNotFound();
         $this->actingAs($owner);$w->removePayment($inv->id,$pay->id);$this->get(route('documents.download',['plata',$pay->id]))->assertNotFound();
+        Storage::disk(PrivateDocuments::DISK)->delete($attachment->path);
+        $this->get(route('documents.download',['factura',$attachment->id]))->assertNotFound();
+        $this->assertDatabaseHas('invoice_attachments',['id'=>$attachment->id]);
     }
     public function test_ledger_period_filters_pagination_and_livewire_wizard(): void {
         $this->withoutVite();$this->admin();$d=$this->fixture();

@@ -21,3 +21,7 @@
 ## Acceptare
 PHPUnit pe SQLite și MySQL, build Vite, lint Blade și Playwright la 1440 × 1000 și 390 × 844. Artefact stage4-screenshots; teste de alocări, TVA/curs, stornări, drafturi, plată fără dublare, documente private, rollback, permisiuni, istoric, registru și wizard. Datele DemoSeeder numai local/testing.
 Nu se trece la etapa 5 fără aprobarea utilizatorului. Nu se deployează această versiune în producție; veniturile, rapoartele și exporturile au etape dedicate.
+
+## Verificări suplimentare
+- Stornările nu pot depăși nici alocările originale în RON, chiar dacă suma în moneda facturii este corectă și rotunjirea pe mai multe linii ar crea o diferență. Repartizarea liniilor trebuie corectată explicit; nu se ajustează cursul și nu se ascunde diferența.
+- Descărcarea unui document lipsă pe disc răspunde 404, păstrând metadatele și auditul.

@@ -107,7 +107,20 @@ final class FinancialWriter
                 $source=InvoiceLine::where('invoice_id',$original->id)->get()->groupBy(fn($l)=>implode(':',[$l->department_id,$l->cost_center_id,$l->expense_category_id]));
                 $creditIds=Invoice::where('original_invoice_id',$original->id)->where('document_type','storno')->whereIn('status',['finalized','partially_paid','paid'])->select('id');
                 $corrected=InvoiceLine::whereIn('invoice_id',$creditIds)->get()->groupBy(fn($l)=>implode(':',[$l->department_id,$l->cost_center_id,$l->expense_category_id]));
-                foreach($corrected as $key=>$items) if(!$source->has($key)||$items->sum('total_minor')>$source[$key]->sum('total_minor')) $this->fail('Stornarea depășește valoarea originală pentru una dintre combinațiile categorie/centru de cost.');
+                // The same constraint is necessary in budget currency: per-line
+                // rounding can make two foreign-currency credits exceed a single
+                // original allocation even when their foreign gross totals match.
+                $sourceAllocations=InvoiceLineAllocation::whereIn('invoice_line_id',$source->flatten(1)->pluck('id'))->get()->groupBy('invoice_line_id');
+                $creditAllocations=InvoiceLineAllocation::whereIn('invoice_line_id',$corrected->flatten(1)->pluck('id'))->get()->groupBy('invoice_line_id');
+                $ronTotal=static function($lines,$allocations): int {
+                    $total=0;
+                    foreach($lines as $l) foreach($allocations->get($l->id,collect()) as $a) $total=MinorMoney::signedTotal($total+$a->amount_minor);
+                    return $total;
+                };
+                foreach($corrected as $key=>$items) {
+                    if(!$source->has($key)||$items->sum('total_minor')>$source[$key]->sum('total_minor')) $this->fail('Stornarea depășește valoarea originală pentru una dintre combinațiile categorie/centru de cost.');
+                    if($ronTotal($items,$creditAllocations)>$ronTotal($source[$key],$sourceAllocations)) $this->fail('Stornările depășesc alocarea originală în RON din cauza rotunjirii valutare. Verifică repartizarea liniilor.');
+                }
                 $this->refreshStatus($original);
             }
             return $invoice->fresh();

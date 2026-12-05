@@ -18,7 +18,7 @@
     <section class="card finance-list">
         <div class="section-heading"><div><h2>{{ $type==='invoices'?'Facturi':'Cheltuieli manuale' }}</h2><p>{{ $records->total() }} documente · {{ $type==='invoices'?'Totalurile listei reprezintă documentele integrale selectate; realizatul bugetar folosește alocările lunare.':'Sume atribuite lunii de buget.' }}</p></div></div>
         <div class="finance-filters">
-            <label class="search-control"><x-icon name="search"/><input type="search" wire:model.live.debounce.300ms="filters.search" aria-label="Caută documente" placeholder="Număr, descriere sau furnizor" maxlength="100"></label>
+            <label class="search-control"><x-icon name="search"/><input type="search" wire:model.live.debounce.300ms="filters.search" aria-label="Caută documente" placeholder="Caută documente" maxlength="100"></label>
             <label><span>Furnizor</span><select wire:model.live="filters.supplier" aria-label="Filtru furnizor"><option value="">Toți</option>
                 @foreach($suppliers as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach
             </select></label>
