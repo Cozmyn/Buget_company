@@ -18,6 +18,7 @@ use Tests\TestCase;
 final class IncomeWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+    protected function setUp(): void {parent::setUp();$this->travelTo(\Illuminate\Support\Carbon::parse('2026-06-15 12:00:00'));}
     private function admin(string $email='admin@example.test'): User {
         $u=app(CreateNewUser::class)->create(['name'=>'Administrator','company_name'=>$email,'email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);
         $this->actingAs($u);return $u;
@@ -40,7 +41,7 @@ final class IncomeWorkflowTest extends TestCase
         $year=BudgetYear::create(['year'=>2026]);BudgetLine::create(['budget_year_id'=>$year->id,'month'=>3,'amount_minor'=>100000,...collect($d)->except('customer_id')->all()]);
         $invoice=$w->save(null,$this->input($d,['source'=>'invoice','invoice_number'=>'V-001']));
         $w->save(null,$this->input($d,['status'=>'draft']));
-        $manual=$w->save(null,$this->input($d,['amount'=>'238','tax'=>'38','received_date'=>'2026-03-20']));
+        $manual=$w->save(null,$this->input($d,['amount'=>'238','tax'=>'38','date'=>'2026-03-20','received_date'=>'2026-03-20']));
         $p=new Period(2026,3);
         $this->assertSame(142800,$q->forPeriod($p)['actual']);
         $this->assertSame(100000,$q->forPeriod($p)['planned']);
@@ -68,6 +69,7 @@ final class IncomeWorkflowTest extends TestCase
     }
 
     public function test_recurrence_is_monthly_idempotent_clamps_day_and_never_invents_realized_revenue(): void {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-02-10 12:00:00'));
         $this->admin();$d=$this->fixture();$w=app(IncomeWriter::class);$q=app(IncomeStatistics::class);
         $source=$w->save(null,$this->input($d,['source'=>'invoice','invoice_number'=>'V-001','date'=>'2026-01-31','received_date'=>'2026-01-31','recurring_monthly'=>true]),null);
         $occ=$w->generate($source->id,new Period(2026,2));
@@ -144,6 +146,7 @@ final class IncomeWorkflowTest extends TestCase
     }
 
     public function test_livewire_form_closed_period_and_dashboard_use_same_actuals(): void {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-04-15 12:00:00'));
         $this->withoutVite();$this->admin();$d=$this->fixture();
         app(BudgetPlan::class)->closeMonth(2026,3,true);
         $ui=Livewire::test(IncomeList::class)->call('newIncome','manual')->set('form',$this->input($d))
@@ -166,5 +169,139 @@ final class IncomeWorkflowTest extends TestCase
         $this->assertSame(26,$data['records']->total());$this->assertCount(25,$data['records']->items());
         $this->assertSame(2600,$data['totals']['actual']);
         $this->assertSame(1,app(IncomeLedger::class)->data(new Period(2026,3),['search'=>'Test 25'],'date','desc')['records']->total());
+    }
+    public function test_receipt_date_rejects_before_document_and_future_on_create_update_and_direct_model_under_both_rules(): void {
+        $this->admin();$d=$this->fixture();$w=app(IncomeWriter::class);
+        $q=app(IncomeStatistics::class);
+        foreach(['invoice_date','received_date'] as $rule){
+            $this->settings(['income_recognition'=>$rule]);
+            $originalCount=Income::count();
+            foreach(['2026-06-09','2026-06-16','2026-02-30'] as $invalid)
+                $this->failValidation(fn()=>$w->save(null,$this->input($d,['date'=>'2026-06-10','received_date'=>$invalid])));
+            $this->assertSame($originalCount,Income::count());
+            $r=$w->save(null,$this->input($d,['date'=>'2026-06-10','description'=>$rule]));
+            $before=$q->forPeriod(new Period(2026,6))['actual'];
+            foreach(['2026-06-09','2026-06-16','2026-02-30',''] as $invalid){
+                $this->failValidation(fn()=>$w->receive($r->id,$invalid));
+                $this->assertNull($r->fresh()->received_date);
+            }
+            $this->failValidation(fn()=>$r->fresh()->update(['received_date'=>'2026-06-16']));
+            $this->assertSame($before,$q->forPeriod(new Period(2026,6))['actual']);
+            $w->receive($r->id,'2026-06-10');
+            $this->assertSame('2026-06-10',$r->fresh()->received_date->toDateString());
+            $w->receive($r->id,'2026-06-15');
+            $this->assertSame('2026-06-15',$r->fresh()->received_date->toDateString());
+            $this->assertSame($before+($rule==='received_date'?119000:0),$q->forPeriod(new Period(2026,6))['actual']);
+            $w->cancel($r->id);
+        }
+    }
+
+    public function test_credit_cash_recognition_is_independent_and_explained_in_detail_and_export(): void {
+        $this->withoutVite();$this->admin();$d=$this->fixture();$w=app(IncomeWriter::class);$q=app(IncomeStatistics::class);
+        $this->settings(['income_recognition'=>'received_date','statistical_basis'=>'net']);
+        $original=$w->save(null,$this->input($d,['date'=>'2026-03-10','received_date'=>'2026-03-20']));
+        $credit=$w->save(null,$this->input($d,['date'=>'2026-04-01','document_type'=>'storno','original_income_id'=>$original->id,'amount'=>'595','tax'=>'95']));
+        $this->assertSame(100000,$q->forPeriod(new Period(2026,3))['actual']);
+        $this->assertSame(0,$q->forPeriod(new Period(2026,4))['actual']);
+        Livewire::test(IncomeList::class)->call('showDetail',$credit->id)->assertSee('Storno fără regularizare: nu reduce realizatul')->assertSee('Data regularizării');
+        $this->assertSame(0,app(IncomeLedger::class)->data(new Period(2026,4),[],'date','desc')['totals']['actual']);
+        $this->assertSame(0,app(\App\Domain\Reports\ExportDataset::class)->build('income-register',new Period(2026,4),[])['sections'][0]['total'][14]);
+        $this->failValidation(fn()=>$w->receive($credit->id,'2026-03-31'));
+        $w->receive($credit->id,'2026-05-04');
+        $this->assertSame(-50000,$q->forPeriod(new Period(2026,5))['actual']);
+        $this->assertSame(50000,$q->forPeriod(new Period(2026))['actual']);
+        $w->clearReceipt($credit->id);
+        $this->assertSame(100000,$q->forPeriod(new Period(2026))['actual']);
+        $this->settings(['income_recognition'=>'invoice_date']);
+        $this->assertSame(-50000,$q->forPeriod(new Period(2026,4))['actual']);
+    }
+
+    public function test_recurrence_window_is_current_plus_two_inclusive_across_year_and_no_backfill(): void {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-05 12:00:00'));
+        $this->admin();$d=$this->fixture();$w=app(IncomeWriter::class);
+        $source=$w->save(null,$this->input($d,['date'=>'2026-10-31','recurring_monthly'=>true]));
+        $this->failValidation(fn()=>$w->generate($source->id,new Period(2026,11)));
+        $this->failValidation(fn()=>$w->generate($source->id,new Period(2027,3)));
+        $this->failValidation(fn()=>$w->generate($source->id,new Period(2027)));
+        foreach([[2026,12,'2026-12-31'],[2027,1,'2027-01-31'],[2027,2,'2027-02-28']] as [$y,$m,$date]){
+            $period=new Period($y,$m);$r=$w->generate($source->id,$period);
+            $this->assertSame($date,$r->date->toDateString());$this->assertSame('draft',$r->status);
+            $this->assertSame($r->id,$w->generate($source->id,$period)->id);
+        }
+        $this->assertSame(4,Income::count());
+    }
+
+    public function test_database_unique_indexes_reject_direct_duplicate_invoice_and_recurrence_inserts(): void {
+        $this->admin();$d=$this->fixture();$w=app(IncomeWriter::class);
+        $source=$w->save(null,$this->input($d,['source'=>'invoice','invoice_number'=>'UNIQUE-DB','date'=>'2026-05-31','recurring_monthly'=>true]));
+        $occ=$w->generate($source->id,new Period(2026,6));
+        foreach([$source,$occ] as $record){
+            $row=(array)DB::table('incomes')->where('id',$record->id)->first();unset($row['id']);
+            try{
+                DB::transaction(fn()=>DB::table('incomes')->insert($row));
+                $this->fail('Indexul unic nu a respins inserarea directă.');
+            }catch(\Illuminate\Database\QueryException $e){
+                $this->assertSame('23000',(string)$e->getCode());
+                $this->assertMatchesRegularExpression('/unique|duplicate/i',$e->getMessage());
+            }
+        }
+        $this->assertSame(2,Income::count());
+        // Multiple NULL invoice numbers/recurrence keys are valid for independent manual entries.
+        $w->save(null,$this->input($d));$w->save(null,$this->input($d));$this->assertSame(4,Income::count());
+    }
+
+    public function test_vat_basis_can_be_chosen_only_before_plan_or_document_and_fails_closed(): void {
+        $this->withoutVite();$owner=$this->admin();$d=$this->fixture();
+        $admin=app(\App\Domain\Company\CompanyAdministration::class);
+        $payload=fn($basis)=>[...$admin->current()->only(['name','tax_id','address','income_recognition']),'statistical_basis'=>$basis];
+        $this->assertFalse($admin->statisticalBasisLocked());
+        $admin->saveCompany($payload('net'));
+        $this->assertSame('net',app(\App\Domain\Finance\StatisticalBasis::class)->mode());
+        $this->assertDatabaseHas('audit_logs',['entity'=>'companies','field'=>'statistical_basis','old_value'=>'gross','new_value'=>'net']);
+        $year=BudgetYear::create(['year'=>2026]);
+        $line=BudgetLine::create(['budget_year_id'=>$year->id,'month'=>6,'amount_minor'=>100000,...collect($d)->except('customer_id')->all()]);
+        $this->assertTrue($admin->statisticalBasisLocked());
+        $this->failValidation(fn()=>$admin->saveCompany($payload('gross')));
+        $line->delete(); // historical plan still fixes basis
+        $this->assertTrue($admin->statisticalBasisLocked());
+        Livewire::test(\App\Livewire\Pages\Settings::class)->assertSee('Baza TVA este blocată')->set('company.statistical_basis','gross')->call('saveCompany')->assertHasErrors(['company.statistical_basis']);
+        $this->assertSame('net',$admin->current()->statistical_basis);
+        $admin->saveCompany([...$payload('net'),'income_recognition'=>'received_date','name'=>'Companie redenumită']);
+        $this->assertSame('received_date',$admin->current()->income_recognition);
+        $this->admin('second-basis@example.test');$other=$this->fixture();
+        $this->assertFalse($admin->statisticalBasisLocked());
+        $doc=app(IncomeWriter::class)->save(null,$this->input($other,['status'=>'draft']));
+        $this->assertTrue($admin->statisticalBasisLocked());
+        $this->failValidation(fn()=>$admin->saveCompany($payload('net')));
+        app(IncomeWriter::class)->discard($doc->id);
+        $this->assertFalse($admin->statisticalBasisLocked());
+        $this->actingAs($owner);
+        $this->assertTrue($admin->statisticalBasisLocked());
+        $this->assertSame('net',$admin->current()->statistical_basis);
+    }
+
+    public function test_finance_rules_are_memoized_by_company_and_invalidated_on_save(): void {
+        $a=$this->admin();$aId=app(CompanyContext::class)->requireId();
+        $rules=app(\App\Domain\Finance\CompanyFinanceRules::class);
+        $basis=app(\App\Domain\Finance\StatisticalBasis::class);$recognition=app(IncomeRecognition::class);
+        $rules->forget($aId);
+        DB::flushQueryLog();DB::enableQueryLog();
+        try{
+            for($i=0;$i<5;$i++){
+                $this->assertSame('gross',$basis->mode());
+                $this->assertSame('date',$recognition->dateColumn());
+            }
+            $queries=array_filter(DB::getQueryLog(),fn($q)=>str_contains($q['query'],'statistical_basis')&&str_contains($q['query'],'income_recognition')&&str_starts_with(strtolower($q['query']),'select'));
+            $this->assertCount(1,$queries);
+        }finally{DB::disableQueryLog();DB::flushQueryLog();}
+        $this->settings(['statistical_basis'=>'net','income_recognition'=>'received_date']);
+        $this->assertSame('net',$basis->mode());$this->assertSame('received_date',$recognition->dateColumn());
+        $this->admin('cache-b@example.test');
+        $this->assertSame('gross',$basis->mode());$this->assertSame('date',$recognition->dateColumn());
+        $this->actingAs($a);
+        $this->assertSame('net',$basis->mode());$this->assertSame('received_date',$recognition->dateColumn());
+        auth()->logout();
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $basis->mode();
     }
 }

@@ -268,7 +268,11 @@ final class ExpenseWorkflowTest extends TestCase
         $this->assertSame(83300,$q->forPeriod($period)->actual);
         $this->assertSame(119000,app(BudgetComparison::class)->forPeriod($period,'income')['total']['actual']);
         $admin=app(\App\Domain\Company\CompanyAdministration::class);
-        $admin->saveCompany([...$admin->current()->only(['name','tax_id','address','income_recognition']),'statistical_basis'=>'net']);
+        $this->fails(fn()=>$admin->saveCompany([...$admin->current()->only(['name','tax_id','address','income_recognition']),'statistical_basis'=>'net']));
+        $this->assertSame('gross',$admin->current()->statistical_basis);
+        // Test the same fixture under both calculation modes via a test-only model update.
+        // Production settings must not perform this conversion with existing data.
+        $admin->current()->update(['statistical_basis'=>'net']);
         $this->assertSame(70000,$q->forPeriod($period)->actual);
         $this->assertSame(120000,$q->forPeriod(new Period(2026))->actual);
         $this->assertSame(70000,$q->monthly(2026)[2]->actual);
@@ -278,7 +282,6 @@ final class ExpenseWorkflowTest extends TestCase
         $this->assertSame(109000,$w->balance($invoice->fresh())['remaining']);
         $this->assertSame(50000,app(BudgetImpact::class)->preview($w->prepare($this->header($d),[$line]))['rows'][0]['amount']);
         $this->assertSame(100000,(int)InvoiceLineAllocation::sum('net_amount_minor'));
-        $this->assertDatabaseHas('audit_logs',['entity'=>'companies','field'=>'statistical_basis','old_value'=>'gross','new_value'=>'net']);
     }
 
     public function test_closed_month_warning_is_visible_and_posting_still_allowed(): void {

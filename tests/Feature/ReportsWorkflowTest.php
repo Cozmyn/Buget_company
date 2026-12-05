@@ -20,6 +20,7 @@ use Tests\TestCase;
 final class ReportsWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+    protected function setUp(): void {parent::setUp();$this->travelTo(\Illuminate\Support\Carbon::parse('2026-06-15 12:00:00'));}
     private function fixture(string $email='reports@example.test'): array {
         $u=app(CreateNewUser::class)->create(['name'=>'Administrator','company_name'=>$email,'email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);$this->actingAs($u);
         $d=Department::create(['name'=>'Raport test']);$c=CostCenter::create(['name'=>'Cost test','department_id'=>$d->id]);

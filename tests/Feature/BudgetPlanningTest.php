@@ -18,6 +18,7 @@ use Tests\TestCase;
 final class BudgetPlanningTest extends TestCase
 {
     use RefreshDatabase;
+    protected function setUp(): void {parent::setUp();$this->travelTo(\Illuminate\Support\Carbon::parse('2026-06-15 12:00:00'));}
     private function admin(string $email='admin@example.test'): User {
         $u=app(CreateNewUser::class)->create(['name'=>'Admin','company_name'=>$email,'email'=>$email,'password'=>'Test-Local-2026!','password_confirmation'=>'Test-Local-2026!']);
         $this->actingAs($u);

@@ -274,7 +274,10 @@ try {
     const revenue=page.getByRole('dialog',{name:'Factură de vânzare'});
     await revenue.waitFor();
     await revenue.getByLabel('Număr factură',{exact:false}).fill('V-E2E-'+label);
-    await revenue.getByLabel('Data documentului',{exact:true}).fill((await page.getByLabel('An',{exact:true}).inputValue())+'-03-31');
+    const today=await revenue.getByLabel('Data încasării (opțional)',{exact:true}).getAttribute('max');
+    const [currentYear,currentMonth]=today.split('-').map(Number);
+    const sourceDate=new Date(Date.UTC(currentYear,currentMonth-1,0)).toISOString().slice(0,10);
+    await revenue.getByLabel('Data documentului',{exact:true}).fill(sourceDate);
     await revenue.getByLabel('Descriere',{exact:true}).fill('Abonament browser '+label);
     await revenue.getByLabel('Client (opțional)',{exact:true}).selectOption({label:'Partener Comercial (DEMO)'});
     await revenue.getByLabel('Departament linie',{exact:true}).selectOption({label:'Administrativ'});
@@ -296,15 +299,18 @@ try {
     await incomeDetail.locator('.finance-detail-heading').getByText('Abonament browser '+label,{exact:true}).waitFor();
     const incomeDownload=page.waitForEvent('download');
     await incomeDetail.getByRole('link',{name:'Descarcă document',exact:true}).click();await incomeDownload;
-    const year=await page.getByLabel('An',{exact:true}).inputValue();
-    await incomeDetail.getByLabel('Data încasării',{exact:true}).fill(year+'-04-02');
+    const receipt=incomeDetail.getByLabel('Data încasării',{exact:true});
+    if(await receipt.getAttribute('min')!==sourceDate||await receipt.getAttribute('max')!==today)throw new Error('Invalid receipt date bounds');
+    await receipt.fill(today);
     await incomeDetail.getByRole('button',{name:'Salvează data încasării',exact:true}).click();
     await incomeDetail.locator('.finance-detail-heading').getByText('Încasat',{exact:true}).waitFor();
     await page.screenshot({path:'artifacts/screenshots/'+label+'-income-detail.png',fullPage:false});
-    await incomeDetail.getByLabel('Luna apariției',{exact:true}).fill(year+'-04');
+    const occurrence=incomeDetail.getByLabel('Luna apariției',{exact:true});
+    if(await occurrence.getAttribute('min')!==today.slice(0,7))throw new Error('Invalid recurrence minimum');
+    await occurrence.fill(today.slice(0,7));
     await incomeDetail.getByRole('button',{name:'Generează draft lunar',exact:true}).click();
     await incomeDetail.locator('.finance-detail-heading').getByText('Draft',{exact:true}).waitFor();
-    await incomeDetail.getByText('Generat pentru 04.'+year,{exact:false}).waitFor();
+    await incomeDetail.getByText('Generat pentru '+today.slice(5,7)+'.'+today.slice(0,4),{exact:false}).waitFor();
     await page.screenshot({path:'artifacts/screenshots/'+label+'-income-recurring.png',fullPage:false});
     await incomeDetail.getByRole('button',{name:'Editează / finalizează draftul',exact:true}).click();
     const recurring=page.getByRole('dialog',{name:'Editează venitul'});
@@ -338,6 +344,9 @@ try {
 
     if(label==='desktop'){
       await page.goto(base+'/setari');
+      if(await page.getByLabel('Baza statistică TVA',{exact:true}).isEnabled())throw new Error('VAT basis is not locked');
+      await page.getByText('Baza TVA este blocată:',{exact:false}).waitFor();
+      await page.screenshot({path:'artifacts/screenshots/desktop-vat-basis-locked.png',fullPage:false});
       await page.getByLabel('Recunoașterea veniturilor',{exact:false}).selectOption('received_date');
       await page.getByRole('button',{name:'Salvează',exact:true}).first().click();
       await page.getByText('Setările companiei au fost salvate.',{exact:true}).waitFor();
@@ -373,7 +382,7 @@ try {
       await page.screenshot({path:'artifacts/screenshots/'+label+'-report-'+key+'.png',fullPage:false});
       if(key==='monthly'){
         await page.getByLabel('Tip buget',{exact:true}).selectOption('income');
-        await page.getByText('Tot anul',{exact:false}).first().waitFor();
+        await page.locator('.report-chart-card .chart-heading p').filter({hasText:'Venituri'}).waitFor();
         await page.locator('.report-chart-card .chart-legend').getByText('Realizat',{exact:true}).waitFor();
       }
       if(key==='departments'){
