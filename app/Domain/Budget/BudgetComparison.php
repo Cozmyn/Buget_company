@@ -24,9 +24,7 @@ final class BudgetComparison
     }
 
     private function incomeQuery(Period $period,?int $department,?int $center) {
-        return app(IncomeRecognition::class)->query($period)->whereIn('incomes.status',['finalized','partially_paid','paid','received'])
-            ->when($department!==null,fn($q)=>$q->where('incomes.department_id',$department))
-            ->when($center!==null,fn($q)=>$q->where('incomes.cost_center_id',$center));
+        return app(\App\Domain\Income\IncomeStatistics::class)->actualQuery($period,$department,$center);
     }
 
     private function planned(Period $period,string $kind,?int $department,?int $center): array {
