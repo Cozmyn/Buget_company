@@ -10,6 +10,7 @@ Route::middleware(['auth',RequireCompany::class])->group(function () {
     Route::get('/buget', BudgetGrid::class)->name('workspace.buget');
     Route::get('/venituri', IncomeList::class)->name('workspace.venituri');
     Route::get('/cheltuieli', InvoiceList::class)->name('workspace.cheltuieli');
+    Route::get('/rapoarte/export/{format}', \App\Http\Controllers\ReportExportController::class)->whereIn('format',['xlsx','pdf'])->name('reports.export');
     Route::get('/rapoarte', Reports::class)->name('workspace.rapoarte');
     Route::get('/nomenclatoare', Catalogs::class)->name('workspace.nomenclatoare');
     Route::get('/setari', Settings::class)->name('workspace.setari');

@@ -2,6 +2,7 @@
     <div class="budget-heading">
         <div><h2>Registru venituri</h2><p>{{ $recognitionLabel }} · {{ $basisLabel }} · {{ $period->month?sprintf('%02d.%04d',$period->month,$period->year):'Tot anul '.$period->year }}</p></div>
         <div class="finance-buttons">
+            <a class="secondary-button action-button" href="{{ route('reports.export',['format'=>'xlsx','report'=>'income-register','year'=>$period->year,'month'=>$period->month??'all','filters'=>$filters,'sort'=>$sort,'direction'=>$direction]) }}"><x-icon name="file-spreadsheet"/>Export Excel</a>
             <button type="button" class="secondary-button action-button" wire:click="newIncome('manual')"><x-icon name="plus"/>Venit manual</button>
             <button type="button" class="primary-button action-button income-primary" wire:click="newIncome('invoice')"><x-icon name="plus"/>Adaugă factură de vânzare</button>
         </div>
