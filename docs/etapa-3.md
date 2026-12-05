@@ -14,7 +14,7 @@ categorie_id;categorie;ian;feb;mar;apr;mai;iun;iul;aug;sep;oct;noi;dec
 ID-urile sunt ale companiei curente și ale tipului selectat; denumirea este informativă. Rândurile din fișier înlocuiesc cele 12 celule din draft, nu rândurile absente. Fără duplicate, categorii inactive, ID-uri străine, sume invalide sau modificarea lunilor închise. Maxim 1 MB / 1000 rânduri. Salvarea nu este implicită.
 
 ## Plan vs Realizat
-Agregări distincte pentru plan și realizat, pe categoria și perioada globală, cu filtre opționale de departament/centru. Cheltuielile actuale provin din alocările facturilor finalizate/plătite, minus storno; veniturile recunoscute din datele existente prin IncomeRecognition (minus storno). Draft/anulat/șters nu intră. Detaliul categoriei listează documentele și suma atribuită perioadei, paginat 25. Cheltuielile manuale vor fi conectate în etapa 4, iar fluxurile de venituri în etapa 5. Nu se inventează date reale.
+Agregări distincte pentru plan și realizat, pe categoria și perioada globală, cu filtre opționale de departament/centru. Cheltuielile actuale provin din alocările facturilor finalizate/plătite, minus storno; veniturile recunoscute din datele existente prin IncomeRecognition (minus storno). Draft/anulat/șters nu intră. Detaliul categoriei listează documentele și suma atribuită perioadei, paginat 25. Cheltuielile manuale au fost conectate în etapa 4, iar fluxurile de venituri în etapa 5. Nu se inventează date reale.
 Diferență = realizat - plan; % diferență = diferență / plan; sold = plan - realizat; procent de utilizare = realizat / plan. La plan zero procent nedefinit. Pragurile cheltuielilor rămân 80% și 100%. Pentru venituri obiectiv atins la realizat >= plan; sub plan altfel.
 
 ## Limite și decizii
@@ -24,4 +24,6 @@ Exportul Excel complet rămâne la etapa 6, conform planului. Nicio pagină nou�
 Build și lint Blade, PHPUnit SQLite și MySQL, Playwright desktop 1440 × 1000/mobil 390 × 844. Verifică editare, Tab, total exact, persistență, copiere, distribuire, CSV, blocare lună, comparație și drawer documente. Capturi: desktop/mobile-budget-grid.png, desktop/mobile-budget-comparison.png, desktop/mobile-budget-details.png în artifact-ul stage3-screenshots. Revizuire vizuală și aprobarea utilizatorului înainte de etapa 4.
 
 ## Revizie
-Închiderea lunii rămâne la nivel de companie, nu departament. Dacă toate lunile sunt închise, distribuirea este respinsă chiar dacă totalul coincide. Totalul maxim al unui rând este 11.999.999.999.988 bani, sub limita signed BIGINT. Avertisment vizibil până la integrarea cheltuielilor manuale. Test browser cu trei celule și a doua sesiune deschisă înainte de închiderea lunii.
+Închiderea lunii rămâne la nivel de companie, nu departament. Dacă toate lunile sunt închise, distribuirea este respinsă chiar dacă totalul coincide. Totalul maxim al unui rând este 11.999.999.999.988 bani, sub limita signed BIGINT. Avertismentul temporar a fost eliminat după integrarea cheltuielilor manuale în etapa 4. Test browser cu trei celule și a doua sesiune deschisă înainte de închiderea lunii.
+
+Baza statistică TVA (brut/net) din Setări este inclusă în revizia planului din etapa 4; un draft deschis înainte de schimbare nu se poate salva fără reîncărcare.

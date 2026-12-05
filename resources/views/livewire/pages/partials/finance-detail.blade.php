@@ -65,7 +65,9 @@
         @if($detail->attachment_path)<a class="secondary-button action-button" href="{{ route('documents.download',['cheltuiala',$detail->id]) }}"><x-icon name="download"/>Descarcă document</a>@endif
     </section>
 @endif
-@if($detail->status!=='cancelled')
+@if($detail->status==='draft')
+    <button type="button" class="secondary-button finance-cancel" wire:click="discardDraft" wire:confirm="Ștergi definitiv acest draft și documentele sale? Operațiunea nu se poate anula; auditul rămâne."><x-icon name="trash-2"/>Șterge draftul</button>
+@elseif($detail->status!=='cancelled')
     <button type="button" class="secondary-button finance-cancel" wire:click="cancelRecord" wire:confirm="Anulezi documentul? Va fi exclus din realizat; istoricul rămâne disponibil."><x-icon name="x-circle"/>Anulează documentul</button>
 @endif
 <section class="finance-detail-section"><h3>Istoric modificări</h3>

@@ -38,7 +38,7 @@ final class InvoiceList extends Workspace
         $p=$this->period();return sprintf('%04d-%02d',$p->year,$p->month??(now()->year===$p->year?now()->month:1));
     }
     private function newLine(): array {
-        return ['id'=>null,'description'=>'','department_id'=>'','cost_center_id'=>'','expense_category_id'=>'','quantity'=>'1','unit_price'=>'','vat'=>'0','start'=>$this->currentMonth(),'count'=>'1','allocations'=>[]];
+        return ['id'=>null,'client_key'=>(string)\Illuminate\Support\Str::uuid(),'description'=>'','department_id'=>'','cost_center_id'=>'','expense_category_id'=>'','quantity'=>'1','unit_price'=>'','vat'=>'0','start'=>$this->currentMonth(),'count'=>'1','allocations'=>[]];
     }
     private function defaults(): void {
         $this->header=['supplier_id'=>'','supplier_tax_id'=>'','number'=>'','invoice_date'=>now()->toDateString(),'due_date'=>'','currency'=>'RON','rate'=>'1','document_type'=>'normal','original_invoice_id'=>'','status'=>'finalized'];
@@ -165,6 +165,12 @@ final class InvoiceList extends Workspace
         $this->requirePanel('detail');abort_unless($this->type==='invoices',404);
         app(FinancialWriter::class)->removePayment($this->detailId,$id);$this->dispatch('toast',message:'Înregistrarea plății a fost anulată.');
     }
+    public function discardDraft(): void {
+        $this->requirePanel('detail');
+        $writer=app(FinancialWriter::class);
+        if($this->type==='invoices')$writer->discardInvoice($this->detailId);else $writer->discardExpense($this->detailId);
+        $this->closePanel();$this->resetPage();$this->dispatch('toast',message:'Draftul a fost șters definitiv. Istoricul de audit a fost păstrat.');
+    }
     public function cancelRecord(): void {
         $this->requirePanel('detail');
         $writer=app(FinancialWriter::class);
@@ -184,9 +190,11 @@ final class InvoiceList extends Workspace
         $originalExpenses=$this->panel==='manual'&&($this->manual['document_type']??'')==='storno'?Expense::where('document_type','normal')->where('status','finalized')->latest('date')->limit(200)->get():collect();
         $draftAttachments=$this->panel==='invoice'&&$this->editingId?InvoiceAttachment::where('invoice_id',$this->editingId)->get():collect();
         $draftManualAttachment=$this->panel==='manual'&&$this->editingId?Expense::find($this->editingId)?->attachment_path:null;
-        $basis=app(\App\Domain\Finance\StatisticalBasis::class);
         $periods=[];
-        if($this->panel==='invoice'&&$this->step===3) foreach($this->lines as $line) foreach(($line['allocations']??[]) as $a) $periods[]=$a['period']??null;
+        if($this->panel==='invoice'&&$this->step===3) foreach(array_slice($this->lines,0,100) as $line){
+            if(!is_array($line)||!is_array($line['allocations']??null))continue;
+            foreach(array_slice($line['allocations'],0,60) as $a) if(is_array($a))$periods[]=$a['period']??null;
+        }
         if($this->panel==='manual')$periods[]=$this->manual['period']??null;
         $prepared=null;$impact=null;$previewError=null;
         if($this->panel==='invoice'&&$this->step>=2){

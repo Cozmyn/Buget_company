@@ -78,9 +78,15 @@ final class ExpenseLedger
         $model=$type==='invoices'?Invoice::class:Expense::class;
         $record=$model::find($id);abort_unless($record,404);
         \Illuminate\Support\Facades\Gate::authorize('view',$record);
-        $query=AuditLog::query()->where(function($q)use($type,$id){
+        $deleted=['line'=>[],'allocation'=>[],'attachment'=>[]];
+        if($type==='invoices') foreach(AuditLog::where('entity','invoices')->where('entity_id',$id)->where('event','deleted')->pluck('field') as $field){
+            if(preg_match('/\Adraft_(line|allocation|attachment)_([0-9]+)\z/',$field,$m)) $deleted[$m[1]][]=(int)$m[2];
+        }
+        $query=AuditLog::query()->where(function($q)use($type,$id,$deleted){
             $q->where(fn($a)=>$a->where('entity',$type==='invoices'?'invoices':'expenses')->where('entity_id',$id));
             if($type==='invoices'){
+                foreach(['line'=>'invoice_lines','allocation'=>'invoice_line_allocations','attachment'=>'invoice_attachments'] as $kind=>$entity)
+                    if($deleted[$kind]) $q->orWhere(fn($a)=>$a->where('entity',$entity)->whereIn('entity_id',$deleted[$kind]));
                 $lines=InvoiceLine::withTrashed()->where('invoice_id',$id)->select('id');
                 $q->orWhere(fn($a)=>$a->where('entity','invoice_lines')->whereIn('entity_id',clone $lines))
                     ->orWhere(fn($a)=>$a->where('entity','invoice_line_allocations')->whereIn('entity_id',InvoiceLineAllocation::withTrashed()->whereIn('invoice_line_id',clone $lines)->select('id')))

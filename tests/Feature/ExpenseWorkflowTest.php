@@ -201,6 +201,8 @@ final class ExpenseWorkflowTest extends TestCase
         $this->assertSame(2,InvoiceLine::withTrashed()->count());
         $this->assertDatabaseHas('audit_logs',['entity'=>'invoices','entity_id'=>$invoice->id,'field'=>'draft_line_'.$removed->id,'event'=>'deleted']);
         $this->assertDatabaseHas('audit_logs',['entity'=>'invoice_lines','entity_id'=>$kept->id,'field'=>'description','old_value'=>'Chirie','new_value'=>'Modificat']);
+        $history=app(ExpenseLedger::class)->history('invoices',$invoice->id);
+        $this->assertGreaterThan(25,$history->total());
         $this->fails(fn()=>$w->saveInvoice($invoice->id,$h,[$edited,$edited]));
         $other=$w->saveInvoice(null,[...$h,'number'=>'OTHER'],[$first]);
         $foreign=InvoiceLine::where('invoice_id',$other->id)->firstOrFail();
@@ -291,4 +293,23 @@ final class ExpenseWorkflowTest extends TestCase
         $this->assertSame([],app(\App\Domain\Budget\ClosedBudgetMonths::class)->matching(['2026-03']));
     }
 
+    public function test_entire_draft_is_physically_deleted_with_audit_and_no_budget_effect(): void {
+        Storage::fake(PrivateDocuments::DISK);
+        $this->admin();$d=$this->fixture();$w=app(FinancialWriter::class);
+        $invoice=$w->saveInvoice(null,$this->header($d,['status'=>'draft']),[$this->line($d)],$this->pdf());
+        $line=InvoiceLine::firstOrFail();$allocation=InvoiceLineAllocation::firstOrFail();$attachment=InvoiceAttachment::firstOrFail();
+        $w->discardInvoice($invoice->id);
+        $this->assertDatabaseMissing('invoices',['id'=>$invoice->id]);
+        $this->assertDatabaseMissing('invoice_lines',['id'=>$line->id]);
+        $this->assertDatabaseMissing('invoice_line_allocations',['id'=>$allocation->id]);
+        $this->assertDatabaseMissing('invoice_attachments',['id'=>$attachment->id]);
+        $this->assertDatabaseHas('audit_logs',['entity'=>'invoices','entity_id'=>$invoice->id,'field'=>'discarded_draft']);
+        $expense=$w->saveExpense(null,$this->manual($d,['status'=>'draft']),$this->pdf());
+        $w->discardExpense($expense->id);
+        $this->assertDatabaseMissing('expenses',['id'=>$expense->id]);
+        $this->assertDatabaseHas('audit_logs',['entity'=>'expenses','entity_id'=>$expense->id,'field'=>'discarded_draft']);
+        $this->assertSame(0,app(ExpenseVarianceQuery::class)->forPeriod(new Period(2026))->actual);
+        $final=$w->saveInvoice(null,$this->header($d),[$this->line($d)]);
+        $this->fails(fn()=>$w->discardInvoice($final->id));
+    }
 }

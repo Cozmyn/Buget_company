@@ -8,7 +8,10 @@ final class Invoice extends CompanyRecord
     protected $fillable=['document_type','exchange_rate_micros','original_invoice_id','supplier_id','supplier_tax_id','number','invoice_date','due_date','currency','subtotal_minor','tax_minor','total_minor','status'];
     protected function casts(): array { return [...parent::casts(),'exchange_rate_micros'=>'integer','subtotal_minor'=>'integer','tax_minor'=>'integer','total_minor'=>'integer','invoice_date'=>'date','due_date'=>'date']; }
     protected static function booted(): void {
-        static::forceDeleting(static function(){ throw new \LogicException('Ștergerea fizică nu este permisă.'); });
+        static::forceDeleting(static function(self $record): void {
+            if($record->status!=='draft') throw new \LogicException('Ștergerea fizică este permisă numai în draft.');
+            \Illuminate\Support\Facades\Gate::authorize('update',$record);
+        });
         static::saving(static function(self $record): void {
             \App\Domain\Finance\DocumentType::from($record->document_type);
         \App\Support\MinorMoney::total($record->getAttributes()['subtotal_minor']??null);

@@ -74,6 +74,7 @@ final class FinancialWriter
             if(!is_array($line)) $this->fail('Linie invalidă.');
             $v=Validator::make($line,['description'=>'required|string|max:255','department_id'=>'required|integer','cost_center_id'=>'required|integer','expense_category_id'=>'required|integer'])->validate();
             $math=InvoiceMath::line($line,$h['exchange_rate_micros']);
+            if($math['ron_minor']>InvoiceMath::MAX_AMOUNT) $this->fail('Valoarea liniei în RON depășește limita documentului.');
             $net=InvoiceMath::ron($math['subtotal_minor'],$h['exchange_rate_micros']);
             $alloc=$withAllocation?NetAllocation::apply(InvoiceMath::allocation($math['ron_minor'],$line['allocations']??[]),$net):[];
             $result[]=['id'=>$line['id']??null,'data'=>['description'=>trim($v['description']),...$this->dimensions($v),...collect($math)->except('ron_minor')->all()],'ron'=>$math['ron_minor'],'net_ron'=>$net,'allocations'=>$alloc];
@@ -231,10 +232,38 @@ final class FinancialWriter
             $payment->delete();$this->refreshStatus($invoice);
         });
     }
+    public function discardInvoice(int $id): void {
+        $this->transaction(function(array &$paths) use($id){
+            $invoice=$this->scopedInvoice($id);
+            if($invoice->status!=='draft') $this->fail('Doar drafturile pot fi șterse fizic.');
+            if(InvoicePayment::withTrashed()->where('invoice_id',$id)->exists()||Invoice::withTrashed()->where('original_invoice_id',$id)->exists()) $this->fail('Draftul are referințe financiare și nu poate fi șters.');
+            foreach(InvoiceLine::withTrashed()->where('invoice_id',$id)->get() as $line){
+                foreach(InvoiceLineAllocation::withTrashed()->where('invoice_line_id',$line->id)->get() as $a)$this->deleteDraftChild($invoice,$a,'allocation');
+                $this->deleteDraftChild($invoice,$line,'line');
+            }
+            foreach(InvoiceAttachment::withTrashed()->where('invoice_id',$id)->get() as $a){
+                $path=$a->path;$this->deleteDraftChild($invoice,$a,'attachment');
+                app(OrphanDocuments::class)->afterCommit((int)$invoice->company_id,$path);
+            }
+            app(AuditTrail::class)->record('invoices',$id,'deleted',['discarded_draft'=>$invoice->only(['number','status','currency','total_minor','supplier_id'])],[]);
+            $invoice->forceDelete();
+        });
+    }
+    public function discardExpense(int $id): void {
+        $this->transaction(function(array &$paths) use($id){
+            $record=Expense::find($id);abort_unless($record,404);Gate::authorize('update',$record);
+            if($record->status!=='draft') $this->fail('Doar drafturile pot fi șterse fizic.');
+            if(Expense::withTrashed()->where('original_expense_id',$id)->exists()) $this->fail('Draftul are referințe financiare și nu poate fi șters.');
+            app(AuditTrail::class)->record('expenses',$id,'deleted',['discarded_draft'=>$record->only(['description','status','amount_minor','tax_minor','year','month']),'attachment'=>$record->attachment_path?'Document existent':null],[]);
+            $path=$record->attachment_path;$company=(int)$record->company_id;$record->forceDelete();
+            app(OrphanDocuments::class)->afterCommit($company,$path);
+        });
+    }
     public function cancelInvoice(int $id): void {
         $this->transaction(function(array &$paths) use($id){
             $invoice=$this->scopedInvoice($id);
             if($invoice->status==='cancelled') return;
+            if($invoice->status==='draft') $this->fail('Folosește Șterge draftul pentru documente nefinalizate.');
             if(InvoicePayment::where('invoice_id',$id)->exists()||$this->credited($invoice)>0) $this->fail('Corectează mai întâi plățile sau stornările asociate.');
             $invoice->update(['status'=>'cancelled']);
             if($invoice->original_invoice_id) $this->refreshStatus($this->scopedInvoice($invoice->original_invoice_id));
@@ -274,6 +303,7 @@ final class FinancialWriter
     public function cancelExpense(int $id): void {
         $this->transaction(function(array &$paths) use($id){
             $expense=Expense::find($id);abort_unless($expense,404);Gate::authorize('update',$expense);
+            if($expense->status==='draft') $this->fail('Folosește Șterge draftul pentru documente nefinalizate.');
             if(Expense::where('original_expense_id',$id)->where('status','finalized')->exists()) $this->fail('Anulează mai întâi stornările asociate.');
             $expense->update(['status'=>'cancelled']);
         });

@@ -49,6 +49,7 @@ final class BudgetPlan
         uasort($groups,fn($a,$b)=>strcmp($a['name'],$b['name']));
         $revision=hash('sha256',json_encode([
             $scope->year,$scope->kind,$scope->departmentId,$scope->centerId,$year?->id,$archived,$closed,
+            app(\App\Domain\Finance\StatisticalBasis::class)->mode(),
             $categories->map(fn($c)=>[$c->id,$c->parent_id,$c->active,$c->name])->all(),
             $records->map(fn($r)=>[$r->id,$r->{$scope->column()},$r->month,$r->amount_minor,$r->deleted_at?->toDateTimeString()])->all(),
         ],JSON_THROW_ON_ERROR));

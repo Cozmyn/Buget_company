@@ -174,4 +174,11 @@ final class BudgetPlanningTest extends TestCase
         $grid->call('save')->assertHasNoErrors()->call('setMode','compare')->assertSet('mode','compare')->assertSee('Plan vs Realizat');
         $this->assertSame(10000,(int)BudgetLine::sum('amount_minor'));
     }
+    public function test_change_of_statistical_basis_invalidates_old_budget_draft(): void {
+        $this->admin();$scope=$this->scope();$plan=app(BudgetPlan::class);$key=$this->key();
+        $old=$plan->snapshot($scope);
+        Company::findOrFail(app(CompanyContext::class)->requireId())->update(['statistical_basis'=>'net']);
+        $this->fails(fn()=>$plan->save($scope,$old['revision'],[$key=>[1=>'100']]));
+        $this->assertSame(0,BudgetLine::count());
+    }
 }

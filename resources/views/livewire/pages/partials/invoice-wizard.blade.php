@@ -33,7 +33,7 @@
     <div class="finance-wizard-layout">
         <form class="admin-form finance-wizard-main" wire:key="invoice-form-step-{{ $step }}" wire:submit="{{ $step===2?'nextStep':'saveInvoice' }}">
             @foreach($lines as $i=>$line)
-                <section class="finance-line" wire:key="invoice-step-{{ $step }}-line-{{ $i }}">
+                <section class="finance-line" wire:key="invoice-step-{{ $step }}-line-{{ $line['id']??$line['client_key']??$i }}">
                     <div class="finance-line-heading"><strong>Linia {{ $i+1 }}</strong>
                         @if($step===2&&count($lines)>1)<button type="button" class="icon-button" wire:click="removeLine({{ $i }})" aria-label="Elimină linia {{ $i+1 }}"><x-icon name="trash-2"/></button>@endif
                     </div>
