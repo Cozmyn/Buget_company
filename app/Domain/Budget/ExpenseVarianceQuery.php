@@ -42,6 +42,27 @@ final class ExpenseVarianceQuery
         return DocumentType::signedAmountSql('invoice_line_allocations.amount_minor','invoices.document_type');
     }
 
+    /** Shared invoice-only actuals; manual expense integration remains stage 4. */
+    public function byCategory(Period $period,?int $department=null,?int $center=null): array {
+        app(CompanyContext::class)->requireId();
+        $rows=$this->actual($period,$department,$center,null)
+            ->selectRaw('invoice_lines.expense_category_id as category_id, SUM('.$this->signedAllocation().') as amount')
+            ->groupBy('invoice_lines.expense_category_id')->toBase()->get();
+        $result=[];
+        foreach($rows as $row) $result[(int)$row->category_id]=MinorMoney::signedTotal($row->amount);
+        return $result;
+    }
+
+    public function invoiceDetails(Period $period,int $category,?int $department=null,?int $center=null,int $page=1) {
+        app(CompanyContext::class)->requireId();
+        return $this->actual($period,$department,$center,$category)
+            ->join('suppliers',function(JoinClause $join){
+                $join->on('invoices.supplier_id','=','suppliers.id')->on('invoices.company_id','=','suppliers.company_id');
+            })->selectRaw('invoices.id as id, invoices.number as number, invoices.invoice_date as date, invoices.status as status, invoices.document_type as document_type, suppliers.name as partner, SUM('.$this->signedAllocation().') as amount')
+            ->groupBy('invoices.id','invoices.number','invoices.invoice_date','invoices.status','invoices.document_type','suppliers.name')
+            ->orderByDesc('invoices.invoice_date')->orderByDesc('invoices.id')->toBase()->paginate(25,['*'],'drawerPage',$page);
+    }
+
     public function forPeriod(Period $period, ?int $department=null, ?int $center=null, ?int $category=null): ExpenseVariance {
         app(CompanyContext::class)->requireId();
         // Sum the two sources separately to avoid join fan-out and double counting.
