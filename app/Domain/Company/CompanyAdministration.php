@@ -26,6 +26,7 @@ final class CompanyAdministration
             'income_recognition'=>'required|in:invoice_date,received_date'])->validate();
         DB::transaction(function() use($data){
             $company=Company::whereKey(app(CompanyContext::class)->requireId())->lockForUpdate()->firstOrFail();
+            Gate::authorize('manage-company');
             $before=$company->only(array_keys($data));
             $company->fill($data)->save();
             app(AuditTrail::class)->record('companies',$company->id,'updated',$before,$company->only(array_keys($data)));

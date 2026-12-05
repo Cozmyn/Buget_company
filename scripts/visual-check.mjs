@@ -32,6 +32,27 @@ try {
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
     if(overflow)throw new Error('Overflow orizontal: '+label);
     if(errors.length)throw new Error(errors.join('\n'));
+    // Stage 2: navigate through the existing shell, exercise a real catalog mutation.
+    await page.goto(base+'/nomenclatoare');
+    await page.getByRole('heading',{name:'Categorii cheltuieli',exact:true}).waitFor();
+    await page.screenshot({path:'artifacts/screenshots/'+label+'-catalogs.png',fullPage:true});
+    await page.getByRole('button',{name:'Furnizori',exact:true}).click();
+    await page.getByRole('heading',{name:'Furnizori',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Adaugă',exact:true}).first().click();
+    const dialog=page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.getByLabel('Denumire',{exact:true}).fill('Furnizor verificare '+label);
+    await dialog.getByLabel('CUI / CIF (opțional)',{exact:true}).fill('RO123456');
+    await page.screenshot({path:'artifacts/screenshots/'+label+'-catalog-drawer.png',fullPage:true});
+    await dialog.getByRole('button',{name:'Salvează',exact:true}).click();
+    await dialog.waitFor({state:'hidden',timeout:15000});
+    await page.getByText('Furnizor verificare '+label,{exact:true}).waitFor();
+    await page.goto(base+'/setari');
+    await page.getByRole('heading',{name:'Datele companiei',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Utilizatori',exact:true}).waitFor();
+    await page.screenshot({path:'artifacts/screenshots/'+label+'-settings.png',fullPage:true});
+    if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)) throw new Error('Overflow settings: '+label);
+    if(errors.length) throw new Error(errors.join('\n'));
     await page.close();
   }
 } finally { await browser.close(); }

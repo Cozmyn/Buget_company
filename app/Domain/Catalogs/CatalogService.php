@@ -43,6 +43,7 @@ final class CatalogService
         return DB::transaction(function() use ($company,$model,$id,$type,$validated){
             // Serialize catalog mutations inside one company; scoped duplicate checks are race-safe.
             Company::whereKey($company)->lockForUpdate()->firstOrFail();
+            Gate::authorize('manage-company');
             $record=$id===null?new $model:$model::query()->findOrFail($id);
             if($record->exists) Gate::authorize('update',$record);
             $name=trim($validated['name']);
