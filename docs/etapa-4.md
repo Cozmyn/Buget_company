@@ -1,0 +1,23 @@
+# Etapa 4 — Cheltuieli, facturi, plăți
+## Fluxuri
+- Registru în secțiunea existentă Cheltuieli și facturi: Facturi de cumpărare / Cheltuieli manuale. Perioada globală selectează documentele cu alocare în perioada respectivă (manuale: luna bugetară). Filtre furnizor, categorie, departament, centru, stare, căutare; chipuri, sortare, 25/pagină, 3 totaluri. Totalurile registrului de facturi însumează documentele integrale selectate; realizatul bugetar însumează doar alocările în perioada respectivă. Nu confunda aceste valori.
+- Factură: 1 Date factură, 2 Linii (cantitate, preț unitar, TVA, categorie și dimensiuni), 3 Distribuție pe luni și atașament. Totalurile se calculează din linii; alocările fiecărei linii trebuie să coincidă exact cu totalul ei în RON. Distribuție uniformă exactă sau editare lună/sumă. Preview impact înainte de salvare, fără scriere în buget.
+- Cheltuială manuală: dată, lună bugetară, descriere, categorie, departament, centru, furnizor opțional, total brut/TVA în RON, status și document privat. Draft și finalizată, cu anulare.
+- Drafturile se pot edita și finaliza. Documentele finalizate nu sunt rescrise; anularea este permisă dacă nu există plăți/stornări active, altfel se corectează înregistrările. Audit pe câmp și istoric în drawer.
+- Plăți manuale: data, suma în moneda facturii, metoda, cont/casă, notă și document; respinge supraplata, recalculează automat statusul, permite anularea înregistrării plății cu audit. Nu execută tranzacții și nu modifică bugetul.
+
+## Decizii financiare, de confirmat înainte de producție
+- Baza statistică provizorie este **brută, inclusiv TVA**. TVA este procent configurabil pe linie (nu se impun cote legale sau tratament fiscal); subtotalul și TVA se rotunjesc half-up pe linie. Preț unitar cu 2 zecimale, cantitate cu 4, procent TVA cu 2.
+- RON, EUR, USD, GBP, CHF (monede cu două zecimale). Curs RON/unitate introdus manual, 6 zecimale, stocat pe document. RON = 1. Conversie per linie brută, rotunjită la bani; total bugetar = suma liniilor convertite, nu reconversia totalului agregat. Plățile sunt în moneda facturii; sumarul RON folosește cursul fix al documentului, fără diferențe de curs contabile.
+- Storno: document pozitiv ca stocare, negativ în realizat. Factura originală finalizată, același furnizor, monedă și curs; limita cumulată a documentului și dimensiunilor. Corecția poate fi în altă lună. Stornările reduc restul original, nu constituie plată. Dacă factura a fost deja plătită, soldul creditor este afișat statistic, fără rambursare automată. Storno manual referă cheltuiala originală cu aceleași dimensiuni. Documentele normale și stornările nu se dublează în realizat.
+- Realizatul din ExpenseVarianceQuery include alocări de facturi finalizate/plătite și cheltuieli manuale finalizate, minus stornări. Draft/anulat/șters excluse. Plățile nu intră. Panoul și Plan vs Realizat folosesc aceeași sursă. Avertismentul temporar din etapa 3 se elimină după această integrare.
+- Lunile închise protejează planul, nu înregistrarea realizatului. Nu există flux de aprobare.
+
+## Fișiere și securitate
+- invoice_attachments, invoice_payments.attachment_path și expenses.attachment_path sunt salvate exclusiv pe discul private_documents, validare MIME și max. 10 MB. Descărcare doar prin documents.download după autentificare, tenant și policy. Dacă tranzacția eșuează, fișierul nou este șters; documentele vechi rămân private pentru istoric, fără acces prin URL public.
+- Pentru venituri există deja infrastructura privată, iar formularul și testul de upload vor fi implementate în etapa 5.
+- Toate scrierile trec prin FinancialWriter și tranzacție cu lock pe companie, validare dimensiuni și autorizare. Nu acceptă company_id din client. Corecțiile sunt limitate la documente din aceeași companie.
+
+## Acceptare
+PHPUnit pe SQLite și MySQL, build Vite, lint Blade și Playwright la 1440 × 1000 și 390 × 844. Artefact stage4-screenshots; teste de alocări, TVA/curs, stornări, drafturi, plată fără dublare, documente private, rollback, permisiuni, istoric, registru și wizard. Datele DemoSeeder numai local/testing.
+Nu se trece la etapa 5 fără aprobarea utilizatorului. Nu se deployează această versiune în producție; veniturile, rapoartele și exporturile au etape dedicate.

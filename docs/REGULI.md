@@ -40,3 +40,9 @@ Acest fișier este contractul permanent de implementare. Specificațiile origina
 - Luna închisă este comună tuturor centrelor și ambelor tipuri de buget din companie; actualele nu sunt blocate. Redistribuirea păstrează valorile lunilor închise și totalul exact.
 - Tabelele de comparație folosesc datele reale disponibile, fără amestec de venit și cheltuială, cu detaliul alocărilor și stornărilor. Procentul diferenței nu este procentul de utilizare. Categoria inactivă rămâne în istoric, dar nu acceptă modificări noi.
 - Niciun workflow de facturi/venituri, plăți sau export Excel nu se declară implementat în etapa 3. Vezi docs/etapa-3.md.
+
+## Contractul cheltuielilor și facturilor — etapa 4
+- FinancialWriter este calea comună de scriere: autorizare, tranzacție, lock companie, FK și dimensiuni active. Facturile au totaluri calculate din linii, alocări RON reconciliate exact. Cheltuielile manuale intră o singură dată în realizat. Plățile schimbă soldul/statusul, nu planul sau realizatul.
+- Tratament provizoriu documentat: brut inclusiv TVA, RON/EUR/USD/GBP/CHF, curs manual 6 zecimale fix pe document, conversie exactă pe linie, fără preluare automată sau contabilitate fiscală. Confirmare business înainte de producție.
+- Stornări cu referință la original, limită cumulată per document/dimensiune, semn negativ în realizat, sold creditor separat. Drafturile editabile, finalizatele prin anulare/corecție documentată.
+- Documentele private sunt stocate numai prin PrivateDocuments; rollback curăță fișierele nou scrise. Nu folosi storage public pentru nicio factură, plată sau cheltuială. Venituri: verificarea uploadului efectiv rămâne etapa 5.
