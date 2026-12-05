@@ -2,6 +2,7 @@
     <div class="budget-heading">
         <div><h2>Planificare bugetară</h2><p>{{ $mode==='edit'?'Plan anual pe 12 luni':'Execuție bugetară pentru perioada selectată' }} · {{ $mode==='edit'?$loadedYear:$period->year }}</p></div>
         <div class="finance-buttons">
+            @if($admin&&$mode==='edit')<button class="secondary-button action-button" type="button" wire:click="openTransfer"><x-icon name="layers"/>Operațiuni companie</button>@endif
             <a class="secondary-button action-button" href="{{ route('reports.export',['format'=>'xlsx','report'=>'budget','year'=>$mode==='edit'?$loadedYear:$period->year,'month'=>$mode==='edit'?'all':($period->month??'all'),'filters'=>array_filter(['kind'=>$kind,'department'=>$departmentId,'center'=>$centerId])]) }}"><x-icon name="file-spreadsheet"/>Export Excel</a>
             <a class="secondary-button action-button" href="{{ route('reports.export',['format'=>'csv','report'=>'budget','year'=>$mode==='edit'?$loadedYear:$period->year,'month'=>$mode==='edit'?'all':($period->month??'all'),'filters'=>array_filter(['kind'=>$kind,'department'=>$departmentId,'center'=>$centerId])]) }}"><x-icon name="file-down"/>Export CSV</a>
         <div class="budget-switch" role="group" aria-label="Mod buget">
@@ -137,6 +138,31 @@
                 <p wire:loading wire:target="csvFile" role="status">Se încarcă fișierul…</p>
                 <footer class="editor-actions"><button type="button" class="secondary-button" wire:click="closeImport">Renunță</button><button type="submit" class="primary-button" wire:loading.attr="disabled" wire:target="csvFile,importCsv">Importă</button></footer>
             </form>
+        </section></div>
+    @endif
+    @if($transferOpen)
+        <div class="editor-backdrop" wire:click.self="closeTransfer"><section class="editor-panel" role="dialog" aria-modal="true" aria-labelledby="transfer-title" x-data x-trap.inert.noscroll="true" @keydown.escape.window="$wire.closeTransfer()">
+            <header class="editor-heading"><div><h2 id="transfer-title">Operațiuni buget companie</h2><p>{{ $transferYear }} · toate departamentele, centrele și ambele tipuri</p></div><button type="button" class="icon-button" wire:click="closeTransfer" aria-label="Închide"><x-icon name="x"/></button></header>
+            <form class="admin-form" wire:submit="previewTransfer">
+                <label>Operațiune<select wire:model.live="transferOperation" aria-label="Operațiune consolidată"><option value="copy">Copiază bugetul integral din anul precedent</option><option value="import">Import CSV consolidat</option></select></label>
+                @if($transferOperation==='copy')
+                    <p class="field-help">Copiază ambele tipuri și toate dimensiunile active din {{ $transferYear-1 }}. Lunile închise și dimensiunile inactive rămân intacte. Rândurile care există numai în anul destinație sunt păstrate.</p>
+                @else
+                    <button class="secondary-button action-button" type="button" wire:click="companyCsvTemplate"><x-icon name="download"/>Descarcă model companie</button>
+                    <label>CSV consolidat<input type="file" wire:model="companyCsv" accept=".csv,text/csv,text/plain" required>@error('companyCsv')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
+                    <p class="field-help">UTF-8, separator ;, maximum 1 MB. Păstrează ID-urile și baza TVA. Celulă goală = păstrează; 0 = setează zero. O modificare într-o lună închisă respinge tot fișierul.</p>
+                @endif
+                @error('budget')<p class="error" role="alert">{{ $message }}</p>@enderror
+                @error('transferOperation')<p class="error" role="alert">{{ $message }}</p>@enderror
+                <button class="secondary-button" type="submit" wire:loading.attr="disabled" wire:target="companyCsv,previewTransfer">Previzualizează</button>
+            </form>
+            @if($transferPreview)
+                <section class="finance-summary" aria-live="polite">
+                    <h3>Previzualizare, fără salvare</h3>
+                    <dl><div><dt>Celule de modificat</dt><dd>{{ $transferPreview['cells'] }}</dd></div><div><dt>Grile afectate</dt><dd>{{ $transferPreview['scopes'] }}</dd></div><div><dt>Celule închise păstrate</dt><dd>{{ $transferPreview['skippedClosed'] }}</dd></div><div><dt>Rânduri inactive omise</dt><dd>{{ $transferPreview['skippedInactive'] }}</dd></div><div><dt>Modificare total venituri</dt><dd>{{ \App\Support\MinorMoney::format($transferPreview['delta']['income']) }}</dd></div><div><dt>Modificare total cheltuieli</dt><dd>{{ \App\Support\MinorMoney::format($transferPreview['delta']['expense']) }}</dd></div></dl>
+                </section>
+                <footer class="editor-actions"><button type="button" class="secondary-button" wire:click="closeTransfer">Renunță</button><button type="button" class="primary-button" wire:click="applyTransfer" wire:confirm="Confirmi salvarea atomică a celulelor previzualizate pentru întreaga companie?" wire:loading.attr="disabled" @disabled(!$transferPreview['cells'])>Confirmă și salvează</button></footer>
+            @endif
         </section></div>
     @endif
     @if($distributionOpen)

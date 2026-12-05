@@ -1,7 +1,7 @@
 <?php
 namespace App\Livewire\Pages;
 
-use App\Domain\Budget\{BudgetAmounts,BudgetComparison,BudgetCsv,BudgetPlan,BudgetScope};
+use App\Domain\Budget\{BudgetAmounts,BudgetComparison,BudgetCsv,BudgetPlan,BudgetScope,CompanyBudgetTransfer};
 use App\Livewire\Workspace;
 use App\Models\{Department,CostCenter};
 use App\Support\MinorMoney;
@@ -32,6 +32,11 @@ final class BudgetGrid extends Workspace
     public $csvFile=null;
     public bool $importOpen=false;
     public bool $distributionOpen=false;
+    public bool $transferOpen=false;
+    public string $transferOperation='copy';
+    public $companyCsv=null;
+    #[Locked] public int $transferYear=0;
+    #[Locked] public array $transferPreview=[];
     public string $distributionCategory='';
     public string $annualAmount='';
     #[Locked] public ?int $detailCategory=null;
@@ -147,6 +152,39 @@ final class BudgetGrid extends Workspace
         app(BudgetPlan::class)->validateDraft($snapshot,$this->cells);
         $csv=app(BudgetCsv::class)->template($snapshot,$this->cells);
         return response()->streamDownload(static fn()=>print($csv),'buget-'.$this->loadedYear.'-'.$this->kind.'.csv',['Content-Type'=>'text/csv; charset=UTF-8']);
+    }
+    private function transferContext(): void {
+        Gate::authorize('manage-budget');$this->cleanRequired();
+        if(!$this->transferOpen||$this->mode!=='edit'||$this->transferYear!==$this->period()->year)
+            throw ValidationException::withMessages(['budget'=>'Redeschide operațiunea pentru anul global curent.']);
+    }
+    public function openTransfer(): void {
+        Gate::authorize('manage-budget');$this->cleanRequired();
+        abort_unless($this->mode==='edit',403);
+        $this->transferOpen=true;$this->transferOperation='copy';$this->transferYear=$this->period()->year;$this->transferPreview=[];$this->companyCsv=null;
+    }
+    public function closeTransfer(): void {$this->transferOpen=false;$this->transferPreview=[];$this->companyCsv=null;$this->resetValidation();}
+    public function updatedTransferOperation(): void {$this->transferPreview=[];$this->resetValidation();}
+    public function updatedCompanyCsv(): void {$this->transferPreview=[];$this->resetValidation();}
+    private function transferContent(): ?string {
+        $this->validate(['transferOperation'=>'required|in:copy,import']);
+        if($this->transferOperation!=='import')return null;
+        $this->validate(['companyCsv'=>'required|file|max:1024']);
+        return $this->companyCsv->get();
+    }
+    public function previewTransfer(): void {
+        $this->transferContext();
+        $this->transferPreview=app(CompanyBudgetTransfer::class)->preview($this->transferYear,$this->transferOperation,$this->transferContent());
+    }
+    public function applyTransfer(): void {
+        $this->transferContext();
+        if(empty($this->transferPreview['token']))throw ValidationException::withMessages(['budget'=>'Previzualizează înainte de confirmare.']);
+        $count=app(CompanyBudgetTransfer::class)->apply($this->transferYear,$this->transferOperation,$this->transferContent(),$this->transferPreview['token']);
+        $this->closeTransfer();$this->loadEditor();$this->dispatch('toast',message:'Operațiune consolidată: '.$count.' celule salvate.');
+    }
+    public function companyCsvTemplate() {
+        $this->transferContext();$csv=app(CompanyBudgetTransfer::class)->template($this->transferYear);
+        return response()->streamDownload(static fn()=>print($csv),'model-companie-'.$this->transferYear.'.csv',['Content-Type'=>'text/csv; charset=UTF-8']);
     }
     public function openDistribution(): void {
         $snapshot=$this->requireEditor();
