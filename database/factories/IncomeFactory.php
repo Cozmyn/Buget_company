@@ -11,7 +11,7 @@ final class IncomeFactory extends Factory
         return ['department_id'=>fn()=>Department::factory()->create()->id,
             'cost_center_id'=>fn(array $attributes)=>CostCenter::factory()->create(['department_id'=>$attributes['department_id']])->id,
             'income_category_id'=>fn()=>IncomeCategory::factory()->create()->id,'customer_id'=>fn()=>Customer::factory()->create()->id,
-            'source'=>'manual','date'=>now()->toDateString(),'year'=>now()->year,'month'=>now()->month,'description'=>'Venit demonstrativ',
+            'source'=>'manual','date'=>now()->toDateString(),'description'=>'Venit demonstrativ',
             'amount_minor'=>175000,'tax_minor'=>0,'status'=>'finalized','recurring_monthly'=>false];
     }
 }

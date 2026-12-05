@@ -1,14 +1,17 @@
 <?php
 namespace App\Domain\Budget;
 use InvalidArgumentException;
+use App\Support\MinorMoney;
 final readonly class ExpenseVariance
 {
     public function __construct(public int $planned, public int $actual)
     {
-        if ($planned<0 || $actual<0) throw new InvalidArgumentException('Sumele nu pot fi negative.');
+        if ($planned<0) throw new InvalidArgumentException('Bugetul nu poate fi negativ.');
+        MinorMoney::signedTotal($actual);
+        MinorMoney::subtract($actual,$planned);
     }
-    public function difference(): int { return $this->actual-$this->planned; }
-    public function remaining(): int { return $this->planned-$this->actual; }
+    public function difference(): int { return MinorMoney::subtract($this->actual,$this->planned); }
+    public function remaining(): int { return MinorMoney::subtract($this->planned,$this->actual); }
     public function utilization(): ?float {
         return $this->planned===0?null:round($this->actual/$this->planned*100,2);
     }

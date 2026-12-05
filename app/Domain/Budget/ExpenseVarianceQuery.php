@@ -1,6 +1,8 @@
 <?php
 namespace App\Domain\Budget;
 
+use App\Domain\Finance\DocumentType;
+use Illuminate\Support\Facades\DB;
 use App\Models\BudgetLine;
 use App\Models\InvoiceLineAllocation;
 use App\Support\CompanyContext;
@@ -36,12 +38,16 @@ final class ExpenseVarianceQuery
         return $q;
     }
 
+    private function signedAllocation(): string {
+        return DocumentType::signedAmountSql('invoice_line_allocations.amount_minor','invoices.document_type');
+    }
+
     public function forPeriod(Period $period, ?int $department=null, ?int $center=null, ?int $category=null): ExpenseVariance {
         app(CompanyContext::class)->requireId();
         // Sum the two sources separately to avoid join fan-out and double counting.
         return new ExpenseVariance(
             MinorMoney::total($this->planned($period,$department,$center,$category)->sum('budget_lines.amount_minor')),
-            MinorMoney::total($this->actual($period,$department,$center,$category)->sum('invoice_line_allocations.amount_minor'))
+            MinorMoney::signedTotal($this->actual($period,$department,$center,$category)->sum(DB::raw($this->signedAllocation())))
         );
     }
 
@@ -50,7 +56,7 @@ final class ExpenseVarianceQuery
         app(CompanyContext::class)->requireId();
         $period=new Period($year);
         $planned=$this->planned($period,null,null,null)->selectRaw('budget_lines.month as period_month, SUM(budget_lines.amount_minor) as amount')->groupBy('budget_lines.month')->pluck('amount','period_month');
-        $actual=$this->actual($period,null,null,null)->selectRaw('invoice_line_allocations.month as period_month, SUM(invoice_line_allocations.amount_minor) as amount')->groupBy('invoice_line_allocations.month')->pluck('amount','period_month');
-        return array_map(fn(int $month)=>new ExpenseVariance(MinorMoney::total($planned->get($month,0)),MinorMoney::total($actual->get($month,0))),range(1,12));
+        $actual=$this->actual($period,null,null,null)->selectRaw('invoice_line_allocations.month as period_month, SUM('.$this->signedAllocation().') as amount')->groupBy('invoice_line_allocations.month')->pluck('amount','period_month');
+        return array_map(fn(int $month)=>new ExpenseVariance(MinorMoney::total($planned->get($month,0)),MinorMoney::signedTotal($actual->get($month,0))),range(1,12));
     }
 }

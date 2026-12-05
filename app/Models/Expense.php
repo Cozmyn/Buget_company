@@ -4,11 +4,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 final class Expense extends CompanyRecord
 {
     use SoftDeletes;
-    protected $fillable=['department_id','cost_center_id','expense_category_id','supplier_id','date','year','month','description','amount_minor','tax_minor','status','attachment_path'];
+    protected $attributes=['document_type'=>'normal'];
+    protected $fillable=['document_type','department_id','cost_center_id','expense_category_id','supplier_id','date','year','month','description','amount_minor','tax_minor','status','attachment_path'];
     protected function casts(): array { return [...parent::casts(),'amount_minor'=>'integer','tax_minor'=>'integer','date'=>'date']; }
     protected static function booted(): void {
         static::forceDeleting(static function(){ throw new \LogicException('Ștergerea fizică nu este permisă.'); });
         static::saving(static function(self $record): void {
+            \App\Domain\Finance\DocumentType::from($record->document_type);
             \App\Support\MinorMoney::total($record->getAttributes()['amount_minor']??null);
             \App\Support\MinorMoney::total($record->getAttributes()['tax_minor']??0);
             new \App\Support\Period((int)$record->year,(int)$record->month);

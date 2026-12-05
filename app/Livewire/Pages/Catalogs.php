@@ -37,7 +37,8 @@ final class Catalogs extends Workspace
     public function edit(int $id): void {
         Gate::authorize('manage-company');
         $model=app(CatalogService::class)->model($this->catalog);
-        $record=$model::query()->findOrFail($id);
+        $record=$model::query()->find($id);
+        abort_unless($record,404);
         Gate::authorize('update',$record);
         $this->resetValidation(); $this->editingId=$id;
         $this->form=['name'=>$record->name,'active'=>(bool)$record->active,'parent_id'=>$record->parent_id,

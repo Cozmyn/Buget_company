@@ -4,11 +4,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 final class Invoice extends CompanyRecord
 {
     use SoftDeletes;
-    protected $fillable=['supplier_id','supplier_tax_id','number','invoice_date','due_date','currency','subtotal_minor','tax_minor','total_minor','status'];
+    protected $attributes=['document_type'=>'normal'];
+    protected $fillable=['document_type','supplier_id','supplier_tax_id','number','invoice_date','due_date','currency','subtotal_minor','tax_minor','total_minor','status'];
     protected function casts(): array { return [...parent::casts(),'subtotal_minor'=>'integer','tax_minor'=>'integer','total_minor'=>'integer','invoice_date'=>'date','due_date'=>'date']; }
     protected static function booted(): void {
         static::forceDeleting(static function(){ throw new \LogicException('Ștergerea fizică nu este permisă.'); });
         static::saving(static function(self $record): void {
+            \App\Domain\Finance\DocumentType::from($record->document_type);
         \App\Support\MinorMoney::total($record->getAttributes()['subtotal_minor']??null);
         \App\Support\MinorMoney::total($record->getAttributes()['tax_minor']??null);
         \App\Support\MinorMoney::total($record->getAttributes()['total_minor']??null);

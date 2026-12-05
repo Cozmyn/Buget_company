@@ -37,6 +37,24 @@ final class MinorMoney
         return (int)$value;
     }
 
+    /** Signed aggregate, with a symmetric integer range to keep negation safe. */
+    public static function signedTotal(mixed $value): int {
+        if (is_int($value)) {
+            if ($value===PHP_INT_MIN) throw new OverflowException('Suma este prea mare.');
+            return $value;
+        }
+        if (!is_string($value) || !preg_match('/\\A-?[0-9]+\\z/',$value)) {
+            throw new InvalidArgumentException('Suma în bani nu este validă.');
+        }
+        return str_starts_with($value,'-')?-self::total(substr($value,1)):self::total($value);
+    }
+
+    public static function subtract(int $left,int $right): int {
+        $difference=$left-$right;
+        if(!is_int($difference) || $difference===PHP_INT_MIN) throw new OverflowException('Diferența depășește limita numerică.');
+        return $difference;
+    }
+
     public static function format(int $minor): string
     {
         $raw=(string)$minor;

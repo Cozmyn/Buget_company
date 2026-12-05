@@ -20,7 +20,7 @@ final class Dashboard extends Workspace
                 'actual'=>array_map(fn($v)=>$v->actual,$months),
                 'month'=>$period->month,
             ],
-            'hasChartData'=>count(array_filter($months,fn($v)=>$v->planned>0||$v->actual>0))>0,
+            'hasChartData'=>count(array_filter($months,fn($v)=>$v->planned>0||$v->actual!==0))>0,
         ];
     }
 }

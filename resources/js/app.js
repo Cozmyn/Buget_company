@@ -26,7 +26,7 @@ window.budgetExpenseChart = function(data) {
         plotOptions:{bar:{columnWidth:'66%',borderRadius:3}},
         stroke:{width:0},legend:{show:false},
         xaxis:{categories:months,axisBorder:{show:false},axisTicks:{show:false},title:{text:'Luna'}},
-        yaxis:{min:0,title:{text:'Lei'},labels:{formatter:v=>axis.format(v/100)}},
+        yaxis:{title:{text:'Lei'},labels:{formatter:v=>axis.format(v/100)}},
         tooltip:{shared:true,intersect:false,y:{formatter:v=>currency.format(v/100)+' lei'}},
         annotations:data.month?{xaxis:[{x:months[data.month-1],borderColor:'#1E3A8A',label:{text:'Luna selectată',style:{background:'#1E3A8A',color:'#fff'}}}]}:{},
         responsive:[{breakpoint:767,options:{chart:{height:280},plotOptions:{bar:{columnWidth:'85%'}},xaxis:{labels:{rotate:-45,rotateAlways:true}}}}]
