@@ -24,7 +24,7 @@ final class ExpenseVarianceQuery
         return $q;
     }
 
-    private function actual(Period $period, ?int $department, ?int $center, ?int $category) {
+    private function actual(Period $period, ?int $department, ?int $center, ?int $category,?int $supplier=null,?string $status=null) {
         $q=InvoiceLineAllocation::query()
           ->join('invoice_lines',function(JoinClause $join){
               $join->on('invoice_line_allocations.invoice_line_id','=','invoice_lines.id')->on('invoice_line_allocations.company_id','=','invoice_lines.company_id');
@@ -36,19 +36,20 @@ final class ExpenseVarianceQuery
         foreach(['department_id'=>$department,'cost_center_id'=>$center,'expense_category_id'=>$category] as $column=>$value) {
             if ($value!==null) $q->where('invoice_lines.'.$column,$value);
         }
-        return $q;
+        return $q->when($supplier!==null,fn($q)=>$q->where('invoices.supplier_id',$supplier))->when($status!==null,fn($q)=>$q->where('invoices.status',$status));
     }
 
     private function signedAllocation(): string {
         return DocumentType::signedAmountSql('invoice_line_allocations.'.app(\App\Domain\Finance\StatisticalBasis::class)->allocationColumn(),'invoices.document_type');
     }
 
-    private function manual(Period $period,?int $department,?int $center,?int $category) {
+    private function manual(Period $period,?int $department,?int $center,?int $category,?int $supplier=null,?string $status=null) {
         return Expense::query()->where('expenses.status','finalized')->where('expenses.year',$period->year)
             ->whereIn('expenses.month',$period->months())
             ->when($department!==null,fn($q)=>$q->where('expenses.department_id',$department))
             ->when($center!==null,fn($q)=>$q->where('expenses.cost_center_id',$center))
-            ->when($category!==null,fn($q)=>$q->where('expenses.expense_category_id',$category));
+            ->when($category!==null,fn($q)=>$q->where('expenses.expense_category_id',$category))
+            ->when($supplier!==null,fn($q)=>$q->where('expenses.supplier_id',$supplier))->when($status!==null,fn($q)=>$q->where('expenses.status',$status));
     }
     private function signedManual(): string {return app(\App\Domain\Finance\StatisticalBasis::class)->signedSql('expenses');}
     private function add(int $a,int $b): int {return MinorMoney::signedTotal($a+$b);}
@@ -80,6 +81,65 @@ final class ExpenseVarianceQuery
             $join->on('expenses.supplier_id','=','suppliers.id')->on('expenses.company_id','=','suppliers.company_id');
         })->selectRaw('expenses.id as id, NULL as number, expenses.date as date, expenses.status as status, expenses.document_type as document_type, suppliers.name as partner, '.$this->signedManual().' as amount, ? as source, expenses.description as description',['manual'])->toBase();
         return DB::query()->fromSub($invoices->unionAll($manual),'documents')->orderByDesc('date')->orderByDesc('id')->paginate(25,['*'],'drawerPage',$page);
+    }
+
+
+    /** Approved grouping keys only. Read-only SQL scoped by the same models as budget variance. */
+    public function grouped(Period $period,string $dimension,?int $department=null,?int $center=null,?int $category=null,?int $supplier=null,?string $status=null): array {
+        app(CompanyContext::class)->requireId();
+        [$planKey,$invoiceKey,$manualKey]=match($dimension){
+            'month'=>['budget_lines.month','invoice_line_allocations.month','expenses.month'],
+            'category'=>['budget_lines.expense_category_id','invoice_lines.expense_category_id','expenses.expense_category_id'],
+            'department'=>['budget_lines.department_id','invoice_lines.department_id','expenses.department_id'],
+            'center'=>['budget_lines.cost_center_id','invoice_lines.cost_center_id','expenses.cost_center_id'],
+            'supplier'=>[null,'invoices.supplier_id','expenses.supplier_id'],
+            default=>throw new \InvalidArgumentException('Dimensiune raport invalidă.'),
+        };
+        $planComparable=$planKey!==null&&$supplier===null&&$status===null;
+        $planned=[];$actual=[];
+        if($planComparable){
+            $rows=$this->planned($period,$department,$center,$category)->selectRaw("$planKey as dimension_id,SUM(budget_lines.amount_minor) as amount")->groupBy($planKey)->toBase()->get();
+            foreach($rows as $r)$planned[(int)$r->dimension_id]=MinorMoney::total($r->amount);
+        }
+        foreach([
+            [$this->actual($period,$department,$center,$category,$supplier,$status),$invoiceKey,$this->signedAllocation()],
+            [$this->manual($period,$department,$center,$category,$supplier,$status),$manualKey,$this->signedManual()],
+        ] as [$query,$key,$signed]){
+            foreach($query->selectRaw("$key as dimension_id,SUM($signed) as amount")->groupBy($key)->toBase()->get() as $r){
+                $id=(int)$r->dimension_id;$actual[$id]=$this->add($actual[$id]??0,MinorMoney::signedTotal($r->amount));
+            }
+        }
+        return compact('planned','actual','planComparable');
+    }
+
+    /** The finest grain needed by exports, document drill-downs and category/month alerts. */
+    public function categoryMonths(Period $period): array {
+        app(CompanyContext::class)->requireId();$result=[];
+        foreach([
+            [$this->planned($period,null,null,null),'budget_lines.month','budget_lines.expense_category_id','budget_lines.amount_minor','planned'],
+            [$this->actual($period,null,null,null),'invoice_line_allocations.month','invoice_lines.expense_category_id',$this->signedAllocation(),'actual'],
+            [$this->manual($period,null,null,null),'expenses.month','expenses.expense_category_id',$this->signedManual(),'actual'],
+        ] as [$query,$month,$cat,$amount,$field]){
+            foreach($query->selectRaw("$month as m,$cat as c,SUM($amount) as amount")->groupBy($month,$cat)->toBase()->get() as $row){
+                $key=$row->m.':'.$row->c;
+                $result[$key]??=['month'=>(int)$row->m,'category'=>(int)$row->c,'planned'=>0,'actual'=>0];
+                $result[$key][$field]=$this->add($result[$key][$field],MinorMoney::signedTotal($row->amount));
+            }
+        }
+        return array_values($result);
+    }
+
+    /** Allocations, not full invoice amounts. One row per invoice/month/category/center. */
+    public function documentRows(Period $period,?int $department=null,?int $center=null,?int $category=null,?int $supplier=null,?string $status=null): \Illuminate\Database\Query\Builder {
+        app(CompanyContext::class)->requireId();
+        $invoice=$this->actual($period,$department,$center,$category,$supplier,$status)
+            ->leftJoin('suppliers',fn($j)=>$j->on('suppliers.id','=','invoices.supplier_id')->on('suppliers.company_id','=','invoices.company_id'))
+            ->selectRaw("invoices.id as id,invoices.number as number,invoices.invoice_date as date, suppliers.name as partner,invoices.status as status,invoices.document_type as document_type,invoice_line_allocations.month as month,invoice_lines.expense_category_id as category_id,invoice_lines.department_id as department_id,invoice_lines.cost_center_id as center_id,SUM(".$this->signedAllocation().") as amount, 'invoice' as source")
+            ->groupBy('invoices.id','invoices.number','invoices.invoice_date','suppliers.name','invoices.status','invoices.document_type','invoice_line_allocations.month','invoice_lines.expense_category_id','invoice_lines.department_id','invoice_lines.cost_center_id')->toBase();
+        $manual=$this->manual($period,$department,$center,$category,$supplier,$status)
+            ->leftJoin('suppliers',fn($j)=>$j->on('suppliers.id','=','expenses.supplier_id')->on('suppliers.company_id','=','expenses.company_id'))
+            ->selectRaw("expenses.id as id,expenses.description as number,expenses.date as date,suppliers.name as partner,expenses.status as status,expenses.document_type as document_type,expenses.month as month,expenses.expense_category_id as category_id,expenses.department_id as department_id,expenses.cost_center_id as center_id,".$this->signedManual()." as amount,'manual' as source")->toBase();
+        return DB::query()->fromSub($invoice->unionAll($manual),'report_documents')->orderBy('month')->orderBy('date')->orderBy('source')->orderBy('id')->orderBy('category_id')->orderBy('department_id')->orderBy('center_id');
     }
 
     public function forPeriod(Period $period, ?int $department=null, ?int $center=null, ?int $category=null): ExpenseVariance {

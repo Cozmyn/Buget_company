@@ -39,6 +39,21 @@ final class IncomeStatistics
         foreach($a as $r)$actual[(int)$r->category]=MinorMoney::signedTotal($r->amount);
         return compact('planned','actual');
     }
+    public function grouped(Period $period,string $dimension,?int $department=null,?int $center=null,?int $category=null): array {
+        app(\App\Support\CompanyContext::class)->requireId();
+        [$planKey,$actualKey]=match($dimension){
+            'category'=>['budget_lines.income_category_id','incomes.income_category_id'],
+            'department'=>['budget_lines.department_id','incomes.department_id'],
+            'center'=>['budget_lines.cost_center_id','incomes.cost_center_id'],
+            default=>throw new \InvalidArgumentException('Dimensiune raport invalidă.'),
+        };
+        $planned=[];$actual=[];
+        foreach($this->planned($period,$department,$center,$category)->selectRaw("$planKey as dimension_id,SUM(budget_lines.amount_minor) as amount")->groupBy($planKey)->toBase()->get() as $r)
+            $planned[(int)$r->dimension_id]=MinorMoney::total($r->amount);
+        foreach($this->actualQuery($period,$department,$center,$category)->selectRaw("$actualKey as dimension_id,SUM(".app(StatisticalBasis::class)->signedSql('incomes').") as amount")->groupBy($actualKey)->toBase()->get() as $r)
+            $actual[(int)$r->dimension_id]=MinorMoney::signedTotal($r->amount);
+        return ['planned'=>$planned,'actual'=>$actual,'planComparable'=>true];
+    }
     public function monthly(int $year,?int $department=null,?int $center=null,?int $category=null): array {
         $period=new Period($year);
         $p=$this->planned($period,$department,$center,$category)->selectRaw('budget_lines.month as m,SUM(budget_lines.amount_minor) as amount')->groupBy('budget_lines.month')->pluck('amount','m');
