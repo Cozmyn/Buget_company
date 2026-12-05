@@ -54,6 +54,20 @@ final class ExpenseVarianceQueryTest extends TestCase
         $this->assertSame(70000,app(ExpenseVarianceQuery::class)->monthly(2026)[1]->actual);
         $this->assertSame(0,app(ExpenseVarianceQuery::class)->forPeriod(new Period(2026,1),category:$b['category']->id)->actual);
     }
+    public function test_one_invoice_is_allocated_once_across_months_and_excludes_deleted_lines(): void {
+        $a=$this->tenant('a@example.test');
+        $invoice=$this->invoice($a,'A-1','finalized',100000);
+        $line=InvoiceLine::where('invoice_id',$invoice->id)->firstOrFail();
+        $jan=InvoiceLineAllocation::where('invoice_line_id',$line->id)->firstOrFail();
+        $jan->update(['amount_minor'=>40000]);
+        InvoiceLineAllocation::create(['invoice_line_id'=>$line->id,'year'=>2026,'month'=>2,'amount_minor'=>60000]);
+        $query=app(ExpenseVarianceQuery::class);
+        $this->assertSame(40000,$query->forPeriod(new Period(2026,1))->actual);
+        $this->assertSame(60000,$query->forPeriod(new Period(2026,2))->actual);
+        $this->assertSame(100000,$query->forPeriod(new Period(2026))->actual);
+        $line->delete();
+        $this->assertSame(0,$query->forPeriod(new Period(2026))->actual);
+    }
     public function test_company_cannot_be_changed_on_existing_record(): void {
         $a=$this->tenant('a@example.test');
         $b=$this->tenant('b@example.test');

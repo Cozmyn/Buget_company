@@ -8,3 +8,5 @@
 /bootstrap/cache/*.php
 /database/*.sqlite
 /.phpunit.cache
+
+/artifacts/

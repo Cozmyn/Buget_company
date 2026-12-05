@@ -23,3 +23,13 @@ Company_users este sursa unică a apartenenței. Fiecare înregistrare publică 
 Categoriile, furnizorii și dimensiunile au schema minimă înainte de UI; CRUD, toate categoriile implicite, factory-urile, auditul și celelalte tabele rămân în etapa 2. Alocările pe luni sunt în RON; regulile TVA/curs și tranzacția de reconciliere total factură/total linii/alocări sunt în etapa 4. Calculele curente acoperă facturile de cumpărare, nu cheltuielile manuale sau veniturile. Nu rulați build/teste în producție.
  
 Criterii obligatorii de acceptare: verificare runtime, build Vite, migrare MySQL, test suite, capturi desktop/mobil; vezi [REGULI.md](REGULI.md). Dacă mediul nu le permite, etapa rămâne nevalidată.
+
+## Previzualizare și verificare vizuală
+Panoul general folosește deja datele reale ale motorului de cheltuieli: plan/realizat pe 12 luni și KPI pentru cheltuieli, utilizare și sold. Veniturile și profitul rămân marcate indisponibile până la modulele lor. Nu sunt implementate încă toggle-ul complet, graficele secundare și facturile scadente (etapa 6).
+ 
+După build, migrare și DemoSeeder, porniți serverul local și rulați:
+```sh
+npx playwright install chromium
+npm run test:visual
+```
+Capturile sunt salvate în artifacts/screenshots. Testul verifică autentificarea, apariția graficului, schimbarea lunii, numărul de intrări în navigare și absența overflow-ului orizontal la 1440 și 390 px.
