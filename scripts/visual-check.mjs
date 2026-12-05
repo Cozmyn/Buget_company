@@ -171,19 +171,34 @@ try {
     await wizard.getByLabel('Departament linie',{exact:true}).waitFor();
     await wizard.getByLabel('Descriere',{exact:true}).fill('Servicii test browser');
     await wizard.getByLabel('Departament linie',{exact:true}).selectOption({label:'Administrativ'});
+    await wizard.getByLabel('Centru de cost linie',{exact:true}).locator('option').filter({hasText:'Sediu'}).waitFor({state:'attached'});
     await wizard.getByLabel('Centru de cost linie',{exact:true}).selectOption({label:'Sediu'});
     await wizard.getByLabel('Categorie linie',{exact:true}).selectOption({label:'Chirie birou'});
     await wizard.getByLabel('Preț unitar (RON)',{exact:true}).fill('1000,00');
     await wizard.getByLabel('TVA (%)',{exact:true}).fill('19');
+    // Wait for the complete reactive calculation before submitting; department
+    // changes replace the dependent cost-center select and trigger a server morph.
+    await wizard.locator('.finance-line-total').getByText('1.190,00 RON',{exact:true}).waitFor({timeout:15000}).catch(async e=>{
+      console.error('Line preview:',await wizard.innerText());
+      await page.screenshot({path:'artifacts/screenshots/'+label+'-invoice-line-failure.png'});
+      throw e;
+    });
     await wizard.getByRole('button',{name:'Continuă la distribuție',exact:true}).click();
-    await wizard.getByLabel('Sumă alocare 1-1',{exact:true}).waitFor();
+    await wizard.getByLabel('Sumă alocare 1-1',{exact:true}).waitFor({timeout:15000}).catch(async e=>{
+      console.error('Wizard after nextStep:',await wizard.innerText());
+      await page.screenshot({path:'artifacts/screenshots/'+label+'-invoice-distribution-failure.png'});
+      throw e;
+    });
     await wizard.getByLabel('Număr luni linia 1',{exact:true}).fill('2');
     await wizard.getByRole('button',{name:'Distribuie uniform',exact:true}).click();
     await wizard.getByLabel('Sumă alocare 1-2',{exact:true}).waitFor();
     if(await wizard.getByLabel('Sumă alocare 1-1',{exact:true}).inputValue()!=='595,00') throw new Error('Bad allocation');
     await wizard.getByRole('heading',{name:'Impact bugetar',exact:true}).waitFor();
     await wizard.locator('.finance-impact-item').first().waitFor();
+    const uploaded=page.waitForResponse(r=>r.url().includes('/livewire/upload-file')&&r.request().method()==='POST',{timeout:15000});
     await wizard.locator('input[type=file]').setInputFiles({name:'factura-test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n')});
+    if(!(await uploaded).ok()) throw new Error('Temporary PDF upload failed');
+    await wizard.getByRole('button',{name:'Salvează factura',exact:true}).waitFor({state:'visible'});
     await page.screenshot({path:'artifacts/screenshots/'+label+'-invoice-wizard.png',fullPage:false});
     await wizard.getByRole('button',{name:'Salvează factura',exact:true}).click();
     const invoice=page.getByRole('dialog',{name:'Detaliu factură'});

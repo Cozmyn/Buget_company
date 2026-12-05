@@ -8,7 +8,7 @@
     </select>
 </label>
 <label>Centru de cost
-    <select wire:model.live="{{ $prefix }}.cost_center_id" aria-label="Centru de cost linie" required>
+    <select wire:key="finance-center-{{ $prefix }}-{{ $departmentId }}" wire:model.live="{{ $prefix }}.cost_center_id" aria-label="Centru de cost linie" required>
         <option value="">Selectează centru</option>
         @foreach($centers->where('active',true)->where('department_id',(int)$departmentId) as $c)
             <option value="{{ $c->id }}">{{ $c->name }}</option>
