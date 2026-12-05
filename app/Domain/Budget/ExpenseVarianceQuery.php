@@ -4,6 +4,7 @@ namespace App\Domain\Budget;
 use App\Domain\Finance\DocumentType;
 use Illuminate\Support\Facades\DB;
 use App\Models\BudgetLine;
+use App\Models\Expense;
 use App\Models\InvoiceLineAllocation;
 use App\Support\CompanyContext;
 use App\Support\MinorMoney;
@@ -42,7 +43,17 @@ final class ExpenseVarianceQuery
         return DocumentType::signedAmountSql('invoice_line_allocations.amount_minor','invoices.document_type');
     }
 
-    /** Shared invoice-only actuals; manual expense integration remains stage 4. */
+    private function manual(Period $period,?int $department,?int $center,?int $category) {
+        return Expense::query()->where('expenses.status','finalized')->where('expenses.year',$period->year)
+            ->whereIn('expenses.month',$period->months())
+            ->when($department!==null,fn($q)=>$q->where('expenses.department_id',$department))
+            ->when($center!==null,fn($q)=>$q->where('expenses.cost_center_id',$center))
+            ->when($category!==null,fn($q)=>$q->where('expenses.expense_category_id',$category));
+    }
+    private function signedManual(): string {return DocumentType::signedAmountSql('expenses.amount_minor','expenses.document_type');}
+    private function add(int $a,int $b): int {return MinorMoney::signedTotal($a+$b);}
+
+    /** Invoice allocations and manual expenses, independently aggregated. */
     public function byCategory(Period $period,?int $department=null,?int $center=null): array {
         app(CompanyContext::class)->requireId();
         $rows=$this->actual($period,$department,$center,null)
@@ -50,17 +61,25 @@ final class ExpenseVarianceQuery
             ->groupBy('invoice_lines.expense_category_id')->toBase()->get();
         $result=[];
         foreach($rows as $row) $result[(int)$row->category_id]=MinorMoney::signedTotal($row->amount);
+        $manual=$this->manual($period,$department,$center,null)
+            ->selectRaw('expenses.expense_category_id as category_id, SUM('.$this->signedManual().') as amount')
+            ->groupBy('expenses.expense_category_id')->toBase()->get();
+        foreach($manual as $r) $result[(int)$r->category_id]=$this->add($result[(int)$r->category_id]??0,MinorMoney::signedTotal($r->amount));
         return $result;
     }
 
     public function invoiceDetails(Period $period,int $category,?int $department=null,?int $center=null,int $page=1) {
         app(CompanyContext::class)->requireId();
-        return $this->actual($period,$department,$center,$category)
+        $invoices=$this->actual($period,$department,$center,$category)
             ->join('suppliers',function(JoinClause $join){
                 $join->on('invoices.supplier_id','=','suppliers.id')->on('invoices.company_id','=','suppliers.company_id');
-            })->selectRaw('invoices.id as id, invoices.number as number, invoices.invoice_date as date, invoices.status as status, invoices.document_type as document_type, suppliers.name as partner, SUM('.$this->signedAllocation().') as amount')
+            })->selectRaw('invoices.id as id, invoices.number as number, invoices.invoice_date as date, invoices.status as status, invoices.document_type as document_type, suppliers.name as partner, SUM('.$this->signedAllocation().') as amount, ? as source, invoices.number as description',['invoice'])
             ->groupBy('invoices.id','invoices.number','invoices.invoice_date','invoices.status','invoices.document_type','suppliers.name')
-            ->orderByDesc('invoices.invoice_date')->orderByDesc('invoices.id')->toBase()->paginate(25,['*'],'drawerPage',$page);
+            ->toBase();
+        $manual=$this->manual($period,$department,$center,$category)->leftJoin('suppliers',function(JoinClause $join){
+            $join->on('expenses.supplier_id','=','suppliers.id')->on('expenses.company_id','=','suppliers.company_id');
+        })->selectRaw('expenses.id as id, NULL as number, expenses.date as date, expenses.status as status, expenses.document_type as document_type, suppliers.name as partner, '.$this->signedManual().' as amount, ? as source, expenses.description as description',['manual'])->toBase();
+        return DB::query()->fromSub($invoices->unionAll($manual),'documents')->orderByDesc('date')->orderByDesc('id')->paginate(25,['*'],'drawerPage',$page);
     }
 
     public function forPeriod(Period $period, ?int $department=null, ?int $center=null, ?int $category=null): ExpenseVariance {
@@ -68,16 +87,17 @@ final class ExpenseVarianceQuery
         // Sum the two sources separately to avoid join fan-out and double counting.
         return new ExpenseVariance(
             MinorMoney::total($this->planned($period,$department,$center,$category)->sum('budget_lines.amount_minor')),
-            MinorMoney::signedTotal($this->actual($period,$department,$center,$category)->sum(DB::raw($this->signedAllocation())))
+            $this->add(MinorMoney::signedTotal($this->actual($period,$department,$center,$category)->sum(DB::raw($this->signedAllocation()))),MinorMoney::signedTotal($this->manual($period,$department,$center,$category)->sum(DB::raw($this->signedManual()))))
         );
     }
 
-    /** Two grouped queries for all twelve months, not 24 independent sums. */
+    /** Three grouped queries for all twelve months, without invoice/payment fan-out. */
     public function monthly(int $year): array {
         app(CompanyContext::class)->requireId();
         $period=new Period($year);
         $planned=$this->planned($period,null,null,null)->selectRaw('budget_lines.month as period_month, SUM(budget_lines.amount_minor) as amount')->groupBy('budget_lines.month')->pluck('amount','period_month');
         $actual=$this->actual($period,null,null,null)->selectRaw('invoice_line_allocations.month as period_month, SUM('.$this->signedAllocation().') as amount')->groupBy('invoice_line_allocations.month')->pluck('amount','period_month');
-        return array_map(fn(int $month)=>new ExpenseVariance(MinorMoney::total($planned->get($month,0)),MinorMoney::signedTotal($actual->get($month,0))),range(1,12));
+        $manual=$this->manual($period,null,null,null)->selectRaw('expenses.month as period_month, SUM('.$this->signedManual().') as amount')->groupBy('expenses.month')->pluck('amount','period_month');
+        return array_map(fn(int $month)=>new ExpenseVariance(MinorMoney::total($planned->get($month,0)),$this->add(MinorMoney::signedTotal($actual->get($month,0)),MinorMoney::signedTotal($manual->get($month,0)))),range(1,12));
     }
 }

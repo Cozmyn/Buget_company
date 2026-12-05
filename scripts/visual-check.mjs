@@ -145,7 +145,7 @@ try {
     await page.getByRole('button',{name:'Chirie birou',exact:true}).click();
     const detail=page.getByRole('dialog',{name:'Chirie birou'});
     await detail.waitFor();
-    await detail.getByText('Facturi incluse în realizat',{exact:false}).waitFor();
+    await detail.getByText('Facturi și cheltuieli incluse în realizat',{exact:false}).waitFor();
     if(await detail.locator('.budget-document').count()===0) throw new Error('Missing invoice allocation detail');
     await page.screenshot({path:'artifacts/screenshots/'+label+'-budget-details.png'});
     await detail.getByRole('button',{name:'Închide',exact:true}).click();

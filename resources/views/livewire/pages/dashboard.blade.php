@@ -1,5 +1,4 @@
 <div class="grid gap-6">
-    <div role="alert" class="budget-alert budget-incomplete"><x-icon name="alert-triangle"/><span><strong>Realizat incomplet.</strong> Cheltuielile manuale nu sunt încă incluse în indicatori.</span></div>
     @php
         $money=\App\Support\MinorMoney::class;
         $usage=$variance->utilization();

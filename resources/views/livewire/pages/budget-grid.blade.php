@@ -99,10 +99,9 @@
             </section>
         @endif
     @else
-        @if($kind==='expense')<div role="alert" class="budget-alert budget-incomplete"><x-icon name="alert-triangle"/><span><strong>Realizat incomplet.</strong> Cheltuielile manuale nu sunt încă incluse. Nu folosi soldul pentru decizii până la integrarea din etapa 4.</span></div>@endif
         <section class="card budget-compare-card">
-            <div class="budget-editor-heading"><div><h2>Plan vs Realizat</h2><p>{{ $kind==='expense'?'Cheltuieli':'Venituri' }} · {{ $period->month?$months[$period->month-1].' '.$period->year:'Tot anul '.$period->year }} · RON</p></div><span class="filter-chip">{{ $kind==='expense'?'Facturi finalizate':'Venituri recunoscute' }}</span></div>
-            <div class="budget-grid-note"><x-icon name="info"/> Diferența = realizat minus buget. Selectează o categorie pentru documentele care compun realizatul. @if($kind==='expense')Cheltuielile manuale se conectează în etapa 4. @endif</div>
+            <div class="budget-editor-heading"><div><h2>Plan vs Realizat</h2><p>{{ $kind==='expense'?'Cheltuieli':'Venituri' }} · {{ $period->month?$months[$period->month-1].' '.$period->year:'Tot anul '.$period->year }} · RON</p></div><span class="filter-chip">{{ $kind==='expense'?'Facturi și cheltuieli finalizate':'Venituri recunoscute' }}</span></div>
+            <div class="budget-grid-note"><x-icon name="info"/> Diferența = realizat minus buget. Selectează o categorie pentru documentele care compun realizatul.</div>
             @if(!$comparison['groups'])
                 <div class="empty-state"><x-icon name="chart-no-axes-combined"/><h3>Nu există date pentru perioada selectată.</h3><p>Schimbă filtrele sau adaugă valori în planul bugetar.</p>@if($admin)<button type="button" class="primary-button" wire:click="setMode('edit')">Editează planul</button>@endif</div>
             @else
@@ -161,10 +160,10 @@
     @endif
     @if($details)
         <div class="editor-backdrop" wire:click.self="closeDetails"><section class="editor-panel budget-detail-panel" role="dialog" aria-modal="true" aria-labelledby="budget-detail-title" x-data x-trap.inert.noscroll="true" @keydown.escape.window="$wire.closeDetails()">
-            <header class="editor-heading"><div><h2 id="budget-detail-title">{{ $details['category']->name }}</h2><p>{{ $kind==='expense'?'Facturi incluse în realizat':'Documente de venit' }} · {{ $period->month?$months[$period->month-1].' '.$period->year:$period->year }}</p></div><button class="icon-button" type="button" wire:click="closeDetails" aria-label="Închide"><x-icon name="x"/></button></header>
+            <header class="editor-heading"><div><h2 id="budget-detail-title">{{ $details['category']->name }}</h2><p>{{ $kind==='expense'?'Facturi și cheltuieli incluse în realizat':'Documente de venit' }} · {{ $period->month?$months[$period->month-1].' '.$period->year:$period->year }}</p></div><button class="icon-button" type="button" wire:click="closeDetails" aria-label="Închide"><x-icon name="x"/></button></header>
             <p class="field-help">Sumele reprezintă numai partea atribuită categoriei și perioadei selectate, inclusiv stornările.</p>
             @forelse($details['items'] as $item)
-                <article class="budget-document" wire:key="budget-doc-{{ $kind }}-{{ $item->id }}">
+                <article class="budget-document" wire:key="budget-doc-{{ $kind }}-{{ $item->source??'income' }}-{{ $item->id }}">
                     <div class="budget-document-top"><strong>{{ $item->number ?: ($item->description??'Înregistrare manuală') }}</strong><strong class="actual">{{ \App\Support\MinorMoney::format(\App\Support\MinorMoney::signedTotal($item->amount)) }}</strong></div>
                     <p>{{ $item->partner??'Fără partener' }} · {{ \Illuminate\Support\Carbon::parse($item->date)->format('d.m.Y') }}</p>
                     <span class="status-pill status-inactive"><x-icon :name="$item->document_type==='storno'?'undo-2':'receipt-text'"/>{{ $item->document_type==='storno'?'Storno · ':'' }}{{ ['finalized'=>'Finalizată','partially_paid'=>'Plătită parțial','paid'=>'Plătită integral','received'=>'Încasată'][$item->status]??$item->status }}</span>
