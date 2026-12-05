@@ -11,8 +11,10 @@ mysql_root(){ docker exec -i -e MYSQL_PWD=root_test "$container" mysql -uroot "$
 mysql_root <<'SQL'
 CREATE DATABASE buget_backup_source CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE DATABASE buget_backup_restore CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE buget_release_smoke CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 GRANT ALL PRIVILEGES ON buget_backup_source.* TO 'buget'@'%';
 GRANT ALL PRIVILEGES ON buget_backup_restore.* TO 'buget'@'%';
+GRANT ALL PRIVILEGES ON buget_release_smoke.* TO 'buget'@'%';
 SQL
 export APP_ENV=testing DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=buget DB_PASSWORD=buget_test
 export DB_DATABASE=buget_backup_source

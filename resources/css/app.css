@@ -47,3 +47,6 @@
 .dashboard-main-chart{min-width:0}.dashboard-scroll-hint{display:none;color:#64748b;font-size:12px;margin:6px 0}
 .auth-card select{width:100%;min-height:44px;background:white;border:1px solid #D9E1EC;border-radius:8px;padding:10px 12px;color:#0F172A;font:inherit}.auth-card .field-help{display:block;line-height:1.55;font-size:12px;font-weight:400;color:#64748B}
 @media(max-width:767px){.dashboard-scroll-hint{display:block}.dashboard-scroll-plot{overflow-x:auto!important;overflow-y:hidden;max-width:100%;width:100%;overscroll-behavior-x:contain;scrollbar-width:thin}.dashboard-scroll-plot>div[role=img]{min-width:540px;width:540px}.dashboard-scroll-plot .apexcharts-canvas{max-width:none}.finance-buttons>a{max-width:100%}}
+
+/* Category-filter explanation must not stretch adjacent selectors. */
+.report-filters{align-items:start}.report-filters label{align-content:start}.report-filters select{height:44px}.report-filters .field-help{line-height:1.55}.dashboard-scroll-plot:focus-visible{outline:2px solid #60A5FA;outline-offset:3px}

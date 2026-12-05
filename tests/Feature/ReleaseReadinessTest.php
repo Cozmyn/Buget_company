@@ -33,6 +33,7 @@ final class ReleaseReadinessTest extends TestCase
         $path='companies/'.app(CompanyContext::class)->requireId().'/'.Str::uuid().'.pdf';
         $disk->put($path,'synthetic');$r=Income::factory()->create(['attachment_path'=>$path]);
         $a=app(IntegrityAudit::class);
+        $r->update(['received_date'=>now()->toDateString(),'status'=>'received']);
         $this->assertSame(0,$a->documents()['issues']);$this->assertSame(0,$a->finance()['issues']);
         $disk->delete($path);
         DB::table('incomes')->where('id',$r->id)->update(['received_date'=>now()->addDay()->toDateString()]);

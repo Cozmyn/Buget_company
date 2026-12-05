@@ -96,6 +96,10 @@ jobs:
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/up && break; sleep 1; done
+          for path in /.env /vendor/composer/installed.json /database/database.sqlite /storage/app/private/documents; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8000$path")
+            case "$status" in 403|404) ;; *) echo "Unexpected public path status $status: $path"; exit 1;; esac
+          done
           npm run test:visual
       - uses: actions/upload-artifact@v4
         if: always()

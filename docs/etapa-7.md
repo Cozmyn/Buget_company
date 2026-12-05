@@ -13,3 +13,5 @@
 4. Pe hosting: PHP web/CLI, MySQL 8, SSL, document root, permisiuni, SMTP real, probe de izolare, buget/rapoarte și backup-restaurare. Aceste verificări nu pot fi inferate din CI.
 ## Limitări
 Nu există acces direct la cPanel-ul clientului, nu se efectuează deploy automat și nu există date reale în CI. MySQL 8 este motorul testat; alte motoare trebuie validate separat. Profilul exporturilor rămâne conservator; PDF nu conține grafice interactive. Funcția de backup este o procedură operațională, nu serviciu programat de producție; utilizatorul/furnizorul trebuie să o configureze și să testeze restaurarea. Nu se declară aplicația instalată sau certificată înainte de acceptarea staging.
+
+Verificarea pachetului fără dev include migrarea unei baze CI MySQL goale, cache-ul de producție, preflight, audituri și verificarea dezactivării înregistrării publice. Probele HTTP resping accesul direct la .env, vendor, baza locală și documentele private. Configurația temporară CI nu este livrată în arhivă.

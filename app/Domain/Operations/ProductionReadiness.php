@@ -12,13 +12,17 @@ final class ProductionReadiness
         $add('PHP 8.2+ / 64 bit',PHP_VERSION_ID>=80200&&PHP_INT_SIZE===8,PHP_VERSION);
         foreach(['ctype','curl','dom','fileinfo','filter','gd','hash','iconv','mbstring','openssl','pdo','pdo_mysql','session','simplexml','tokenizer','xml','xmlreader','xmlwriter','zip'] as $ext)
             $add('ext-'.$ext,extension_loaded($ext));
-        $add('APP_KEY',is_string(config('app.key'))&&strlen(config('app.key'))>=32);
+        $key=(string)config('app.key');
+        if(str_starts_with($key,'base64:'))$key=base64_decode(substr($key,7),true);
+        $add('APP_KEY',is_string($key)&&\Illuminate\Encryption\Encrypter::supported($key,(string)config('app.cipher')));
         foreach(['app/private/documents','framework/cache/data','framework/sessions','framework/views','logs'] as $path)
             $add('storage/'.$path,is_dir(storage_path($path))&&is_writable(storage_path($path)));
         $add('bootstrap/cache',is_dir(bootstrap_path('cache'))&&is_writable(bootstrap_path('cache')));
         $root=realpath((string)config('filesystems.disks.private_documents.root'));
         $public=realpath(public_path());
         $add('Disc documente în afara public/',is_string($root)&&is_string($public)&&$root!==$public&&!str_starts_with($root,$public.DIRECTORY_SEPARATOR));
+        $linked=realpath(public_path('storage'));
+        $add('Fără symlink public către documente private',!$linked||!$root||($root!==$linked&&!str_starts_with($root,$linked.DIRECTORY_SEPARATOR)&&!str_starts_with($linked,$root.DIRECTORY_SEPARATOR)));
         $manifest=public_path('build/manifest.json');$assets=is_file($manifest)?json_decode(file_get_contents($manifest),true):null;
         $ok=is_array($assets)&&isset($assets['resources/css/app.css'],$assets['resources/js/app.js'])&&!is_file(public_path('hot'));
         if($ok)foreach($assets as $entry)if(!isset($entry['file'])||!is_file(public_path('build/'.$entry['file']))){$ok=false;break;}

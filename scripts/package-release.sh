@@ -16,6 +16,23 @@ composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
 composer check-platform-reqs --no-dev
 php artisan --version
 php artisan route:list --except-vendor > /dev/null
+# Smoke test the no-dev bundle under production configuration against an empty CI-only MySQL schema.
+(
+  export APP_ENV=production APP_DEBUG=false APP_URL=https://budget.example.test
+  export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+  export AUTH_ALLOW_REGISTRATION=false SESSION_SECURE_COOKIE=true SESSION_ENCRYPT=true
+  export DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=buget_release_smoke DB_USERNAME=buget DB_PASSWORD=buget_test
+  export MAIL_MAILER=smtp MAIL_HOST=mail.example.test MAIL_USERNAME=ci@example.test MAIL_PASSWORD=ci-only MAIL_FROM_ADDRESS=ci@example.test
+  php artisan migrate --force
+  php artisan config:cache
+  php artisan route:cache
+  php artisan view:cache
+  php artisan app:preflight --production
+  php artisan documents:audit
+  php artisan finance:audit
+  if php artisan route:list --json | grep -q '"name":"register"'; then echo 'Public registration unexpectedly enabled'; exit 1; fi
+)
+echo 'Production no-dev package smoke passed.'
 find bootstrap/cache -type f ! -name '.gitignore' -delete
 find storage -type f ! -name '.gitignore' -delete
 rm -rf .github tests phpunit.xml

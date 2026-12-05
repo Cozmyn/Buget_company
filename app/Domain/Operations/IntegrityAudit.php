@@ -37,8 +37,13 @@ final class IntegrityAudit
                 foreach($rows as $r){
                     $result['checked']++;
                     if(MinorMoney::total($r->tax_minor)>MinorMoney::total($r->amount_minor))$this->add($result,'tax_exceeds_gross',$table,(int)$r->id,(int)$r->company_id);
-                    if($table==='incomes'&&$r->received_date&&($r->received_date<$r->date||$r->received_date>now()->toDateString()))
-                        $this->add($result,'receipt_date',$table,(int)$r->id,(int)$r->company_id);
+                    if($table==='incomes'&&$r->received_date){
+                        // SQLite may return a midnight timestamp for a date column.
+                        $receipt=substr((string)$r->received_date,0,10);$document=substr((string)$r->date,0,10);
+                        $valid=preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/',$receipt,$date)&&checkdate((int)$date[2],(int)$date[3],(int)$date[1])&&(int)$date[1]>=2000&&(int)$date[1]<=2100;
+                        if(!$valid||$receipt<$document||$receipt>now()->toDateString())
+                            $this->add($result,'receipt_date',$table,(int)$r->id,(int)$r->company_id);
+                    }
                 }
             });
         }
