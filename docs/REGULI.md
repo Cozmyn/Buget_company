@@ -79,3 +79,8 @@ Acest fișier este contractul permanent de implementare. Specificațiile origina
 
 - Alegerea bazei TVA la crearea companiei este obligatorie, fără preselectare. Procedura pentru date de test, backup DB + private_documents, SMTP și verificarea PHP sunt în [operare-cpanel.md](operare-cpanel.md).
 - Transferurile bugetare consolidate folosesc previzualizare și confirmare atomică, verificare revizie sub lock, audit, limite explicite și lunile închise nemodificate. Vezi [buget-consolidat.md](buget-consolidat.md).
+
+## Etapa 7 — lansare
+- Fără deploy automat; pachetul verificat din CI include lockfile-uri, vendor fără dev și assets compilate. Niciun .env, dump sau document privat în arhivă.
+- APP_DEBUG=false, HTTPS, cookie Secure/HttpOnly, sesiuni criptate, rate limiting și înscriere publică opt-in în producție; prima firmă poate fi creată prin CLI interactiv cu bază TVA explicită.
+- Document root doar public/. Verificări read-only înainte de lansare: app:preflight --production, documents:audit, finance:audit. Restore drill sintetic în CI, backup și SMTP real pe staging. Nu declara producția validată fără probele din docs/instalare-cpanel.md.

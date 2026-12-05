@@ -40,7 +40,10 @@ jobs:
       - name: Install dependencies
         run: |
           composer install --prefer-dist --no-interaction
-          npm install
+          npm install --no-audit
+          composer validate --no-check-publish
+          composer audit --locked
+          npm audit --audit-level=high
       - name: Configure isolated test environment
         run: |
           cp .env.example .env
@@ -72,6 +75,10 @@ jobs:
           DB_USERNAME: buget
           DB_PASSWORD: buget_test
         run: vendor/bin/phpunit
+      - name: MySQL and private documents restore rehearsal
+        env:
+          MYSQL_SERVICE_CONTAINER: ${{ job.services.mysql.id }}
+        run: bash scripts/restore-drill.sh
       - name: Prepare local demo and browser
         run: |
           touch database/database.sqlite
@@ -79,6 +86,9 @@ jobs:
           sed -i "s|^DB_DATABASE=.*|DB_DATABASE=$GITHUB_WORKSPACE/database/database.sqlite|" .env
           php artisan migrate --force
           php artisan db:seed --class=DemoSeeder
+          php artisan app:preflight
+          php artisan documents:audit
+          php artisan finance:audit
           npx playwright install --with-deps chromium
       - name: Browser verification and screenshots
         run: |
@@ -90,6 +100,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage6-screenshots
+          name: stage7-screenshots
           path: artifacts/screenshots/
           if-no-files-found: warn
+
+      - name: Package verified release for cPanel
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: bash scripts/package-release.sh
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: buget-company-cpanel
+          path: artifacts/release/
+          if-no-files-found: error
+          retention-days: 90

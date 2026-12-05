@@ -1,36 +1,36 @@
 # Buget Company
 
-Control bugetar intern pentru firme. Laravel 12 + Livewire + Tailwind + ApexCharts.
+Platformă internă de planificare și control bugetar. Laravel 12, PHP 8.2+, MySQL 8, Livewire, Blade, Tailwind, ApexCharts. Limba română, RON, fără servicii de contabilitate/plată, OCR, API bancare sau e-Factura.
 
 ## Stadiu
-Etapa 4: registru cheltuieli, facturi pe linii și alocări, plăți, stornări și documente private. Versiunea intermediară nu este pentru producție.
+Etapele 1–6 implementate, etapa 7 pregătire lansare. Acceptarea finală depinde de CI verde pe commitul livrat și probele pe hostingul real. Nu instala pe producție dintr-un commit cu CI eșuat. GitHub Actions generează pachetul buget-company-cpanel numai după verificări trecute.
 
-## Pornire locală
-Necesită PHP 8.2+, Composer 2, MySQL și Node.js 20.19+ sau 22.
-```bash
-composer install
-cp .env.example .env
-php artisan key:generate
-# configurați MySQL în .env
-php artisan migrate
-npm install
-npm run build
-php artisan serve
-```
-Consultați [documentația etapei 1](docs/etapa-1.md).
+## Instalare
+Pentru cPanel folosește [ghidul de instalare](docs/instalare-cpanel.md), pachetul verificat din Actions, .env.production.example, și [procedurile de operare](docs/operare-cpanel.md). Nu ai nevoie de Node pe hosting dacă folosești frontendul compilat din release. Nu publica .env, vendor, storage privat sau dumpuri.
+Pentru dezvoltare locală:
+    composer install
+    cp .env.example .env
+    php artisan key:generate
+    # configurează MySQL dedicat în .env
+    php artisan migrate
+    npm install
+    npm run build
+    php artisan serve
+Demo numai local/testing: php artisan db:seed --class=DemoSeeder. Contul demo nu se utilizează în producție. Pentru primul administrator în producție, php artisan company:create-admin (interactiv).
 
-Reguli permanente: [docs/REGULI.md](docs/REGULI.md).
+## Verificări
+    composer check-platform-reqs --no-dev
+    php artisan app:preflight --production
+    php artisan documents:audit
+    php artisan finance:audit
+    vendor/bin/phpunit
+    npm run test:visual
+Testele dev și browser se rulează într-un mediu de test, nu pe date de producție. CI testează SQLite și MySQL, exporturi, izolare între firme și restaurarea datelor sintetice. Fișierele lock din pachetul verificat fixează versiunile acelui build.
 
-[Documentația etapei 2](docs/etapa-2.md).
-
-[Documentația etapei 3](docs/etapa-3.md).
-
-[Documentația etapei 4](docs/etapa-4.md).
-
-[Documentația etapei 5 — Venituri](docs/etapa-5.md).
-
-[Documentația etapei 6 — Dashboard, rapoarte și exporturi](docs/etapa-6.md).
-
-[Regulile veniturilor, stornărilor și recunoașterii](docs/reguli-venituri.md). Consolidare înaintea etapei 7: [REGULI.md](docs/REGULI.md).
-
-[Verificări cPanel, backup și SMTP](docs/operare-cpanel.md) · [Import consolidat și copiere companie](docs/buget-consolidat.md).
+## Documentație
+- [Reguli permanente](docs/REGULI.md)
+- [Etapa 1](docs/etapa-1.md), [Etapa 2](docs/etapa-2.md), [Etapa 3](docs/etapa-3.md), [Etapa 4](docs/etapa-4.md), [Etapa 5](docs/etapa-5.md), [Etapa 6](docs/etapa-6.md), [Etapa 7](docs/etapa-7.md).
+- [Import consolidat și copiere buget](docs/buget-consolidat.md)
+- [Reguli venituri și stornări](docs/reguli-venituri.md)
+- [Instalare cPanel](docs/instalare-cpanel.md)
+- [Backup, SMTP, resurse, recuperare](docs/operare-cpanel.md)
