@@ -25,3 +25,6 @@ Toate folosesc perioada globală, filtre de departament/centru; categorie unde e
 ## Validare
 PHPUnit pe SQLite și MySQL: reconciliere pe ambele baze TVA, recunoașterea veniturilor, plățile nu dublează realizatul, filtre, waterfall exact, scadențe, export XLSX deschis cu reader și PDF cu semnătură validă, formula injection, acces neautorizat și izolare între companii. Playwright desktop 1440 × 1000/mobil 390 × 844: cinci KPI, toggle grafic, șase carduri, rapoarte și filtre, export efectiv Excel/PDF, layout fără overflow. Capturile și exemplele exportate sunt în artifact stage6-screenshots, numai cu date demo.
 Confirmarea utilizatorului precede etapa 7 (optimizare, revizuire finală, instalare cPanel și instrucțiuni). Consolidarea importului CSV și copierea integrală a bugetului companiei, identificate la revizuirea etapei 3, rămân distincte de export.
+
+## Consolidare înainte de etapa 7
+Regulile comune sunt în [REGULI.md](REGULI.md), iar semantica storno în [Reguli venituri](reguli-venituri.md). Cache-ul scoped al bazei TVA și recunoașterii reduce interogările repetate din grafice și exporturi; baza TVA nu se schimbă pe o companie cu date financiare. Testele compară ambele baze folosind date de test controlate, nu schimbarea interzisă din setări.

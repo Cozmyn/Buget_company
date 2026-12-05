@@ -71,7 +71,7 @@
                     @endforeach</tr></thead>
                     <tbody>@foreach($records as $record)
                         <tr wire:key="income-{{ $record->id }}">
-                            <td data-label="Data">{{ $record->date->format('d.m.Y') }}<small>{{ $record->received_date?'Încasat '.$record->received_date->format('d.m.Y'):'Neîncasat' }}</small></td>
+                            <td data-label="Data">{{ $record->date->format('d.m.Y') }}<small>{{ $record->received_date?($record->document_type==='storno'?'Regularizat ':'Încasat ').$record->received_date->format('d.m.Y'):($record->document_type==='storno'?'Neregularizat':'Neîncasat') }}</small></td>
                             <td data-label="Client">{{ $record->partner??'—' }}</td>
                             <td data-label="Nr. factură">{{ $record->invoice_number??'—' }}</td>
                             <td data-label="Descriere"><button type="button" class="finance-detail-link" wire:click="showDetail({{ $record->id }})">{{ $record->description }}<x-icon name="chevron-right"/></button>@if($record->recurring_monthly)<small class="income"><x-icon name="repeat"/> Recurent lunar</small>@elseif($record->recurrence_source_id)<small>Generat din recurență</small>@endif</td>

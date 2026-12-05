@@ -7,7 +7,7 @@
     <div><dt>TVA</dt><dd>{{ \App\Support\MinorMoney::format($detail->tax_minor) }}</dd></div>
     <div><dt>Total net</dt><dd>{{ \App\Support\MinorMoney::format($detail->amount_minor-$detail->tax_minor) }}</dd></div>
     <div><dt>{{ $detail->document_type==='storno'?'Data regularizării':'Data încasării' }}</dt><dd>{{ $detail->received_date?->format('d.m.Y')??($detail->document_type==='storno'?'Neregularizat':'Neîncasat') }}</dd></div>
-    <div><dt>Perioadă de recunoaștere</dt><dd>{{ $detail->{$recognitionColumn}?->format('m.Y')??'Nerecunoscut încă' }}</dd></div>
+    <div><dt>Perioadă de recunoaștere</dt><dd>{{ in_array($detail->status,\App\Domain\Income\IncomeRecognition::REALIZED_STATUSES,true)?($detail->{$recognitionColumn}?->format('m.Y')??'Nerecunoscut încă'):'Nerecunoscut' }}</dd></div>
     <div class="finance-impact-total"><dt>Valoare statistică</dt><dd class="income">{{ in_array($detail->status,\App\Domain\Income\IncomeRecognition::REALIZED_STATUSES)&&$detail->{$recognitionColumn}?\App\Support\MinorMoney::format(($detail->document_type==='storno'?-1:1)*app(\App\Domain\Finance\StatisticalBasis::class)->amount($detail->amount_minor,$detail->tax_minor)):'—' }}</dd></div>
 </dl>
 <p class="finance-note" role="status">{{ app(\App\Domain\Income\IncomeRecognition::class)->explanation($detail) }}</p>

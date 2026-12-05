@@ -30,3 +30,5 @@ Reguli permanente: [docs/REGULI.md](docs/REGULI.md).
 [Documentația etapei 5 — Venituri](docs/etapa-5.md).
 
 [Documentația etapei 6 — Dashboard, rapoarte și exporturi](docs/etapa-6.md).
+
+[Regulile veniturilor, stornărilor și recunoașterii](docs/reguli-venituri.md). Consolidare înaintea etapei 7: [REGULI.md](docs/REGULI.md).
