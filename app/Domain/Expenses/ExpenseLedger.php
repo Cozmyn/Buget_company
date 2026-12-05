@@ -20,10 +20,7 @@ final class ExpenseLedger
                 ->when(!empty($filters['department']),fn($q)=>$q->where('department_id',(int)$filters['department']))
                 ->when(!empty($filters['center']),fn($q)=>$q->where('cost_center_id',(int)$filters['center'])));
             $query->addSelect([
-                'paid_minor'=>InvoicePayment::query()->selectRaw('COALESCE(SUM(amount_minor),0)')->whereColumn('invoice_payments.invoice_id','invoices.id'),
-                'credited_minor'=>DB::table('invoices as credits')->selectRaw('COALESCE(SUM(credits.total_minor),0)')
-                    ->whereColumn('credits.original_invoice_id','invoices.id')->whereColumn('credits.company_id','invoices.company_id')
-                    ->whereNull('credits.deleted_at')->where('credits.document_type','storno')->whereIn('credits.status',['finalized','paid','partially_paid']),
+                ...app(InvoiceBalanceQuery::class)->columns(),
                 'allocated_minor'=>InvoiceLineAllocation::query()->selectRaw('COALESCE(SUM(invoice_line_allocations.amount_minor),0)')
                     ->join('invoice_lines',function($join){$join->on('invoice_lines.id','=','invoice_line_allocations.invoice_line_id')->on('invoice_lines.company_id','=','invoice_line_allocations.company_id');})
                     ->whereNull('invoice_lines.deleted_at')->whereColumn('invoice_lines.invoice_id','invoices.id'),

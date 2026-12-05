@@ -424,7 +424,7 @@ try {
             const output='artifacts/screenshots/report-suppliers.'+format;
             await file.saveAs(output);
             const bytes=await readFile(output);
-            if(!bytes.toString('utf8',0,magic.length).startsWith(magic))throw new Error('Invalid '+format+' export');
+            if(!bytes.toString('utf8',0,Buffer.byteLength(magic,'utf8')).startsWith(magic))throw new Error('Invalid '+format+' export');
           }
         }
       }

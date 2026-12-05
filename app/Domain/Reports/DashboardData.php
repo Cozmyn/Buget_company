@@ -3,8 +3,10 @@ namespace App\Domain\Reports;
 
 use App\Domain\Budget\ExpenseVarianceQuery;
 use App\Domain\Income\IncomeStatistics;
-use App\Domain\Expenses\FinancialWriter;
-use App\Models\{Invoice,Supplier};
+use App\Domain\Expenses\InvoiceBalanceQuery;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
+use App\Models\Invoice;
 use App\Support\{MinorMoney,Period};
 
 final class DashboardData
@@ -45,15 +47,22 @@ final class DashboardData
             'hasOverrun'=>$expense->status()==='overrun'||count($overruns)>0||count($monthlyBreaches)>0||count($overMonths)>0];
     }
     private function dueInvoices(): array {
-        $today=now()->toDateString();$end=now()->addDays(14)->toDateString();$writer=app(FinancialWriter::class);
-        $supplierNames=Supplier::pluck('name','id');$rows=[];
-        foreach(Invoice::where('document_type','normal')->whereIn('status',['finalized','partially_paid'])
-            ->whereBetween('due_date',[$today,$end])->orderBy('due_date')->orderBy('id')->cursor() as $invoice){
-            $balance=$writer->balance($invoice);
-            if($balance['remaining']<=0)continue;
-            $rows[]=['number'=>$invoice->number,'supplier'=>$supplierNames[$invoice->supplier_id]??'—','due'=>$invoice->due_date->format('d.m.Y'),'remaining'=>$balance['remaining'],'currency'=>$invoice->currency];
-            if(count($rows)===5)break;
-        }
-        return $rows;
+        $today=now()->toDateString();$end=now()->addDays(14)->toDateString();
+        $balances=app(InvoiceBalanceQuery::class);
+        $query=Invoice::query()->select(['invoices.id','invoices.number','invoices.due_date','invoices.total_minor','invoices.currency'])
+            ->addSelect(['supplier'=>$balances->supplier(),...$balances->columns()])
+            ->where('document_type','normal')->whereIn('status',['finalized','partially_paid'])
+            ->whereBetween('due_date',[$today,$end]);
+        // Eloquent scopes are applied before constructing the derived table.
+        // Filter nonpositive balances before LIMIT, not after fetching candidates.
+        $rows=DB::query()->fromSub($query->toBase(),'due_invoices')
+            ->whereRaw('total_minor > paid_minor + credited_minor')
+            ->orderBy('due_date')->orderBy('id')->limit(5)->get();
+        return $rows->map(fn($r)=>[
+            'number'=>$r->number,'supplier'=>$r->supplier??'—',
+            'due'=>Carbon::parse($r->due_date)->format('d.m.Y'),
+            'remaining'=>MinorMoney::total($r->total_minor)-MinorMoney::total($r->paid_minor)-MinorMoney::total($r->credited_minor),
+            'currency'=>$r->currency,
+        ])->all();
     }
 }
