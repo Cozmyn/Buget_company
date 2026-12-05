@@ -50,6 +50,16 @@ jobs:
           npm run build
           php artisan view:cache
           find storage/framework/views -name '*.php' -print0 | xargs -0 -r -n1 php -l
+      - name: Hosting preflight and synthetic export benchmarks
+        run: |
+          php scripts/check-hosting.php
+          composer check-platform-reqs --no-dev
+          mkdir -p artifacts/screenshots
+          for memory in 128M 256M; do
+            for format in xlsx pdf csv; do
+              php -d memory_limit=$memory -d max_execution_time=30 scripts/benchmark-exports.php $format | tee -a artifacts/screenshots/export-benchmarks.jsonl
+            done
+          done
       - name: PHPUnit SQLite
         run: vendor/bin/phpunit
       - name: PHPUnit MySQL

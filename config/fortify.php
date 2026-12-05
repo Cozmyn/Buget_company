@@ -5,5 +5,5 @@ return [
     'passwords'=>'users','username'=>'email','email'=>'email','lowercase_usernames'=>true,
     'home'=>'/panou-general','prefix'=>'','domain'=>null,'views'=>true,
     'limiters'=>['login'=>'login'],
-    'features'=>[Features::registration()],
+    'features'=>[Features::registration(),Features::resetPasswords()],
 ];
