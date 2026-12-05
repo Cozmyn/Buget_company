@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 const base = process.env.VISUAL_BASE_URL || 'http://127.0.0.1:8000';
 await mkdir('artifacts/screenshots',{recursive:true});
 const browser = await chromium.launch({headless:true});
@@ -13,12 +13,26 @@ try {
     await page.locator('input[name=password]').fill('Demo-Local-2026!');
     await page.getByRole('button',{name:'Conectare',exact:true}).click();
     await page.waitForURL('**/panou-general');
-    await page.locator('.apexcharts-canvas').waitFor({state:'visible',timeout:15000});
+    await page.locator('.dashboard-main-chart .apexcharts-canvas').waitFor({state:'visible',timeout:15000});
     await page.evaluate(()=>document.fonts.ready);
     await page.screenshot({path:'artifacts/screenshots/'+label+'-dashboard.png',fullPage:true});
+    if(await page.locator('.kpi-grid .kpi').count()!==5)throw new Error('Dashboard must have exactly five KPIs');
+    if(label==='desktop'){
+      await page.locator('.dashboard-secondary').waitFor({state:'visible'});
+      await page.locator('.dashboard-due').waitFor({state:'visible'});
+      if(await page.locator('.due-table tbody tr').count()>5)throw new Error('Too many due invoices');
+    }else{
+      await page.locator('.dashboard-secondary').waitFor({state:'hidden'});
+      await page.locator('.dashboard-due').waitFor({state:'hidden'});
+    }
+    await page.getByRole('button',{name:'Ambele',exact:true}).click();
+    await page.locator('.dashboard-main-chart .chart-legend').getByText('Venituri realizate',{exact:true}).waitFor();
+    await page.locator('.dashboard-main-chart .chart-legend').getByText('Profit cumulat',{exact:true}).waitFor();
+    await page.locator('.dashboard-main-chart .apexcharts-canvas').waitFor({state:'visible'});
+    await page.screenshot({path:'artifacts/screenshots/'+label+'-dashboard-both.png',fullPage:true});
     const selector=page.getByRole('combobox',{name:'Lună',exact:true});
     await selector.selectOption('3');
-    await page.locator('.apexcharts-canvas').waitFor({state:'visible'});
+    await page.locator('.dashboard-main-chart .apexcharts-canvas').waitFor({state:'visible'});
     await page.waitForFunction(()=>document.querySelector('[aria-label="Lună"]').value==='3');
     const chartText=await page.locator('.expense-chart').innerText();
     if (!chartText.includes('Luna selectată')) {
@@ -338,6 +352,54 @@ try {
       await page.getByText('Setările companiei au fost salvate.',{exact:true}).waitFor();
     }
     if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1))throw new Error('Overflow after income flow: '+label);
+
+    // Stage 6 — all six reports, reactive filters, reconciliation and actual downloads.
+    await page.goto(base+'/rapoarte');
+    await page.getByRole('heading',{name:'Rapoarte financiare',exact:true}).waitFor();
+    if(await page.locator('.report-card').count()!==6)throw new Error('Exactly six reports required');
+    await page.screenshot({path:'artifacts/screenshots/'+label+'-reports.png',fullPage:true});
+    const reportMonth=page.getByRole('combobox',{name:'Lună',exact:true});
+    if(await reportMonth.inputValue()!=='all'){
+      const periodResponse=page.waitForResponse(r=>r.url().includes('/livewire/update')&&r.request().method()==='POST');
+      await reportMonth.selectOption('all');await periodResponse;
+    }
+    const reportNames=[['monthly','Buget vs Realizat lunar'],['profit','Venituri vs Cheltuieli'],['categories','Cheltuieli pe categorii'],['suppliers','Cheltuieli pe furnizori'],['departments','Departamente și centre de cost'],['variance','Explicația abaterii']];
+    for(const [key,name] of reportNames){
+      await page.locator('.report-card').filter({has:page.getByRole('heading',{name,exact:true})}).click();
+      await page.getByRole('heading',{name:'Detaliu raport',exact:true}).waitFor();
+      await page.locator('.report-chart-card .apexcharts-canvas').waitFor({state:'visible',timeout:15000});
+      if(!await page.locator('.report-table tfoot').first().isVisible())throw new Error('Missing total: '+key);
+      if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1))throw new Error('Report overflow: '+label+'/'+key);
+      await page.screenshot({path:'artifacts/screenshots/'+label+'-report-'+key+'.png',fullPage:false});
+      if(key==='monthly'){
+        await page.getByLabel('Tip buget',{exact:true}).selectOption('income');
+        await page.getByText('Tot anul',{exact:false}).first().waitFor();
+        await page.locator('.report-chart-card .chart-legend').getByText('Realizat',{exact:true}).waitFor();
+      }
+      if(key==='departments'){
+        await page.getByLabel('Grupare raport',{exact:true}).selectOption('center');
+        await page.locator('.report-table th').filter({hasText:'Centru de cost'}).waitFor({state:'attached'});
+      }
+      if(key==='suppliers'){
+        await page.getByLabel('Furnizor raport',{exact:true}).selectOption({label:'Servicii Sediu (DEMO)'});
+        await page.locator('.report-table-card').first().getByText('Servicii Sediu (DEMO)',{exact:true}).waitFor();
+        await page.getByRole('heading',{name:'Documente și alocări',exact:true}).waitFor();
+        if(label==='desktop'){
+          for(const [format,button,magic] of [['xlsx','Export Excel','PK'],['pdf','Export PDF','%PDF-']]){
+            const pending=page.waitForEvent('download');
+            await page.getByRole('link',{name:button,exact:true}).click();
+            const file=await pending;
+            const output='artifacts/screenshots/report-suppliers.'+format;
+            await file.saveAs(output);
+            const bytes=await readFile(output);
+            if(!bytes.toString('utf8',0,magic.length).startsWith(magic))throw new Error('Invalid '+format+' export');
+          }
+        }
+      }
+      await page.getByRole('button',{name:'Toate rapoartele',exact:true}).click();
+      await page.getByRole('heading',{name:'Rapoarte financiare',exact:true}).waitFor();
+    }
+
     if(errors.length) throw new Error(errors.join('\n'));
     await page.close();
   }

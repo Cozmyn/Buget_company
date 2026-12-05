@@ -63,3 +63,9 @@ Acest fișier este contractul permanent de implementare. Specificațiile origina
 - Recurența generează explicit drafturi unice (companie, sursă, lună), fără numere inventate, fișiere copiate, încasări sau valori realizate automat. Câmpul recurrence_month este cheie de idempotency, nu perioadă statistică. Stornările nu sunt recurente. Nu există worker obligatoriu.
 - Corecțiile veniturilor: original normal, aceleași dimensiuni/client/tip, limite cumulate brut/net/TVA. Drafturile editabile și șterse fizic cu audit; finalizatele se corectează prin storno/anulare, data încasării se modifică separat cu audit. Atașamentele respectă PrivateDocuments și OrphanDocuments.
 - Panoul general primește KPI reale pentru venituri și profit simplu; restul dashboard-ului și exporturile sunt etapa 6. Nicio secțiune principală suplimentară.
+
+
+## Contract raportare — etapa 6
+- ReportEngine folosește ExpenseVarianceQuery, IncomeStatistics și StatisticalBasis. ReportSelection validează filtrele pe companie. Afișarea și exportul provin din același dataset; sume în bani întregi; conversie în lei numai la afișare. Nu suma plățile cu realizatul și nu aduna documente întregi când sunt alocate parțial pe perioadă.
+- Exact șase carduri; niciun modul suplimentar. Furnizor/stare fără plan corespondent: nu calcula abatere artificială. Waterfall însumează toate contribuțiile semnate, inclusiv Altele. Dashboard-ul avertizează și la depășiri de categorie/lună când totalul este sub plan. Scadențe 14 zile de la data curentă, rest brut, maximum 5.
+- Exporturi XLSX/PDF autentificate, date live, private/no-store, limite explicite fără trunchiere, text explicit în XLSX pentru a preveni formula injection. Documentele/fișierele private nu sunt expuse în export. Vezi docs/etapa-6.md.
