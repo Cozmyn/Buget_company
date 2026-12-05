@@ -15,4 +15,10 @@ final class BudgetAmountsTest extends TestCase
         self::assertSame(10001,$r[1]);
         self::assertSame(10000,$r[12]);
     }
+    public function test_maximum_annual_row_fits_signed_bigint(): void {
+        $max=BudgetAmounts::MAX_CELL;
+        self::assertIsInt($max*12);
+        self::assertLessThan(PHP_INT_MAX,$max*12);
+        self::assertSame($max*12,array_sum(BudgetAmounts::spread($max*12,[])));
+    }
 }

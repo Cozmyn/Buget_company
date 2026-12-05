@@ -31,7 +31,8 @@ final class BudgetAmounts
         }
         $open=array_values(array_diff(range(1,12),array_map('intval',array_keys($fixed))));
         $remaining=$annual-$fixedTotal;
-        if($remaining<0 || (!$open && $remaining!==0)) throw ValidationException::withMessages(['budget'=>'Totalul anual nu acoperă lunile închise sau toate lunile sunt închise.']);
+        if(!$open) throw ValidationException::withMessages(['budget'=>'Toate cele 12 luni sunt închise. Redeschide cel puțin o lună pentru distribuire.']);
+        if($remaining<0) throw ValidationException::withMessages(['budget'=>'Totalul anual nu acoperă lunile închise sau toate lunile sunt închise.']);
         $result=$fixed;
         if($open){
             $part=intdiv($remaining,count($open)); $remainder=$remaining%count($open);

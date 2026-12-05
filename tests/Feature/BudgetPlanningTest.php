@@ -82,6 +82,18 @@ final class BudgetPlanningTest extends TestCase
         $this->assertSame(10100,BudgetLine::where('month',1)->value('amount_minor'));
         $this->assertDatabaseHas('audit_logs',['entity'=>'budget_month_locks','field'=>'closed','new_value'=>'0']);
     }
+    public function test_all_months_closed_reject_distribution_even_for_same_total(): void {
+        $this->admin();$scope=$this->scope();$plan=app(BudgetPlan::class);$key=$this->key();
+        $s=$plan->snapshot($scope);
+        $plan->save($scope,$s['revision'],[$key=>[1=>'100,00']]);
+        foreach(range(1,12) as $month) $plan->closeMonth(2026,$month,true);
+        $s=$plan->snapshot($scope);
+        $this->assertSame(range(1,12),$s['closed']);
+        $fixed=array_fill(1,12,0);$fixed[1]=10000;
+        $this->fails(fn()=>BudgetAmounts::spread(10000,$fixed));
+        $this->fails(fn()=>BudgetAmounts::spread(10001,$fixed));
+        $this->assertSame(10000,(int)BudgetLine::sum('amount_minor'));
+    }
     public function test_copy_previous_and_csv_change_only_draft_then_save(): void {
         $this->admin();$scope=$this->scope();$plan=app(BudgetPlan::class);$key=$this->key();
         $prev=new BudgetScope(2025,'expense',$scope->departmentId,$scope->centerId);

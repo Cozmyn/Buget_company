@@ -99,6 +99,7 @@
             </section>
         @endif
     @else
+        @if($kind==='expense')<div role="alert" class="budget-alert budget-incomplete"><x-icon name="alert-triangle"/><span><strong>Realizat incomplet.</strong> Cheltuielile manuale nu sunt încă incluse. Nu folosi soldul pentru decizii până la integrarea din etapa 4.</span></div>@endif
         <section class="card budget-compare-card">
             <div class="budget-editor-heading"><div><h2>Plan vs Realizat</h2><p>{{ $kind==='expense'?'Cheltuieli':'Venituri' }} · {{ $period->month?$months[$period->month-1].' '.$period->year:'Tot anul '.$period->year }} · RON</p></div><span class="filter-chip">{{ $kind==='expense'?'Facturi finalizate':'Venituri recunoscute' }}</span></div>
             <div class="budget-grid-note"><x-icon name="info"/> Diferența = realizat minus buget. Selectează o categorie pentru documentele care compun realizatul. @if($kind==='expense')Cheltuielile manuale se conectează în etapa 4. @endif</div>
@@ -139,7 +140,7 @@
         <div class="editor-backdrop" wire:click.self="closeDistribution"><section class="editor-panel" role="dialog" aria-modal="true" aria-labelledby="distribution-title" x-data x-trap.inert.noscroll="true" @keydown.escape.window="$wire.closeDistribution()">
             <header class="editor-heading"><div><h2 id="distribution-title">Distribuie uniform</h2><p>Repartizare exactă pe lunile deschise.</p></div><button type="button" class="icon-button" wire:click="closeDistribution" aria-label="Închide"><x-icon name="x"/></button></header>
             <form class="admin-form" wire:submit="distribute">
-                <label>Categorie<select wire:model="distributionCategory" required>
+                <label>Categorie<select wire:model="distributionCategory" aria-label="Categorie" required>
                     <option value="">Alege categoria</option>
                     @foreach($groups as $group)
                         <optgroup label="{{ $group['name'] }}">

@@ -22,3 +22,6 @@ Sumele bugetare sunt nenegative; o celulă este limitată la 9.999.999.999,99 le
 Exportul Excel complet rămâne la etapa 6, conform planului. Nicio pagină nouă de navigare.
 ## Acceptare
 Build și lint Blade, PHPUnit SQLite și MySQL, Playwright desktop 1440 × 1000/mobil 390 × 844. Verifică editare, Tab, total exact, persistență, copiere, distribuire, CSV, blocare lună, comparație și drawer documente. Capturi: desktop/mobile-budget-grid.png, desktop/mobile-budget-comparison.png, desktop/mobile-budget-details.png în artifact-ul stage3-screenshots. Revizuire vizuală și aprobarea utilizatorului înainte de etapa 4.
+
+## Revizie
+Închiderea lunii rămâne la nivel de companie, nu departament. Dacă toate lunile sunt închise, distribuirea este respinsă chiar dacă totalul coincide. Totalul maxim al unui rând este 11.999.999.999.988 bani, sub limita signed BIGINT. Avertisment vizibil până la integrarea cheltuielilor manuale. Test browser cu trei celule și a doua sesiune deschisă înainte de închiderea lunii.
