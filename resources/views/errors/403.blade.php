@@ -1,0 +1,1 @@
+<x-auth-layout title="Acces restricționat"><h1>Acces restricționat</h1><p>Nu ai dreptul să accesezi această resursă.</p>@auth<form method="POST" action="{{ route('logout') }}">@csrf<button class="primary-button">Deconectare</button></form>@endauth</x-auth-layout>

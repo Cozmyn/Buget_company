@@ -6,5 +6,5 @@
 @vite(['resources/css/app.css','resources/js/app.js'])
 @livewireStyles
 </head>
-<body class="antialiased">{{ $slot }}@livewireScripts</body>
+<body class="antialiased">@include('livewire.workspace')@livewireScripts</body>
 </html>

@@ -1,0 +1,1 @@
+<section class="card empty-state"><x-icon name="calendar-range"/><h2>Buget</h2><p>Modul în pregătire.</p><a class="primary-button" href="{{ route('workspace.panou-general') }}" wire:navigate>Înapoi la panoul general</a></section>

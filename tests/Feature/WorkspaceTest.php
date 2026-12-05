@@ -1,8 +1,11 @@
 <?php
 namespace Tests\Feature;
-use App\Models\User;
+use App\Livewire\PeriodSelector;
 use App\Livewire\Workspace;
+use App\Models\User;
+use App\Support\PeriodStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 class WorkspaceTest extends TestCase {
@@ -10,17 +13,21 @@ class WorkspaceTest extends TestCase {
     public function test_guest_is_redirected_to_login(): void {
         $this->get('/panou-general')->assertRedirect(route('login'));
     }
-    public function test_registration_and_navigation(): void {
-        $this->post('/register',['name'=>'Test Utilizator','email'=>'test@example.com','password'=>'ParolaDeTest123!','password_confirmation'=>'ParolaDeTest123!'])->assertRedirect('/panou-general');
+    public function test_registration_creates_private_company_and_pages_are_accessible(): void {
+        $this->withoutVite();
+        $this->post('/register',['name'=>'Test Utilizator','company_name'=>'Firma test','email'=>'test@example.com','password'=>'ParolaDeTest123!','password_confirmation'=>'ParolaDeTest123!'])->assertRedirect('/panou-general');
         $this->assertAuthenticated();
-        foreach(array_keys(Workspace::SECTIONS) as $section) {
-            $this->get('/'.$section)->assertOk();
-        }
+        $this->assertDatabaseHas('company_users',['user_id'=>auth()->id(),'role'=>'admin']);
+        foreach(array_keys(Workspace::SECTIONS) as $section) $this->get('/'.$section)->assertOk();
+    }
+    public function test_authenticated_user_without_membership_is_denied(): void {
+        $user=User::create(['name'=>'Test','email'=>'orphan@example.com','password'=>'ParolaDeTest123!']);
+        $this->actingAs($user)->get('/panou-general')->assertForbidden();
     }
     public function test_period_is_persisted(): void {
-        $user=User::create(['name'=>'Test','email'=>'period@example.com','password'=>'ParolaDeTest123!']);
-        $this->actingAs($user);
-        Livewire::test(Workspace::class,['section'=>'buget'])->set('year','2025')->set('month','3')->assertHasNoErrors();
-        Livewire::test(Workspace::class,['section'=>'venituri'])->assertSet('year','2025')->assertSet('month','3');
+        Livewire::test(PeriodSelector::class)->set('year','2025')->set('month','3')->assertHasNoErrors();
+        $this->assertSame(2025,app(PeriodStore::class)->current()->year);
+        $this->assertSame(3,app(PeriodStore::class)->current()->month);
+        Livewire::test(PeriodSelector::class)->assertSet('year','2025')->assertSet('month','3');
     }
 }

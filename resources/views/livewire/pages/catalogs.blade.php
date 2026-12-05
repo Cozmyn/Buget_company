@@ -1,0 +1,1 @@
+<section class="card empty-state"><x-icon name="layers"/><h2>Nomenclatoare</h2><p>Modul în pregătire.</p><a class="primary-button" href="{{ route('workspace.panou-general') }}" wire:navigate>Înapoi la panoul general</a></section>

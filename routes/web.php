@@ -1,8 +1,14 @@
 <?php
-use App\Livewire\Workspace;
 use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\RequireCompany;
+use App\Livewire\Pages\{Dashboard, BudgetGrid, IncomeList, InvoiceList, Reports, Catalogs, Settings};
 Route::redirect('/', '/panou-general');
-Route::middleware('auth')->group(function () {
-    Route::get('/{section}', Workspace::class)
-        ->whereIn('section', array_keys(Workspace::SECTIONS))->name('workspace');
+Route::middleware(['auth',RequireCompany::class])->group(function () {
+    Route::get('/panou-general', Dashboard::class)->name('workspace.panou-general');
+    Route::get('/buget', BudgetGrid::class)->name('workspace.buget');
+    Route::get('/venituri', IncomeList::class)->name('workspace.venituri');
+    Route::get('/cheltuieli', InvoiceList::class)->name('workspace.cheltuieli');
+    Route::get('/rapoarte', Reports::class)->name('workspace.rapoarte');
+    Route::get('/nomenclatoare', Catalogs::class)->name('workspace.nomenclatoare');
+    Route::get('/setari', Settings::class)->name('workspace.setari');
 });

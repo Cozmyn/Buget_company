@@ -1,8 +1,15 @@
 <?php
 namespace App\Livewire;
+
+use App\Support\Period;
+use App\Support\PeriodStore;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
-class Workspace extends Component {
+
+/** Base for independent pages. Navigation and filters are in the Blade shell. */
+abstract class Workspace extends Component
+{
     public const SECTIONS = [
         'panou-general'=>['Panou general','layout-dashboard'],
         'buget'=>['Buget','calendar-range'],
@@ -12,22 +19,17 @@ class Workspace extends Component {
         'nomenclatoare'=>['Nomenclatoare','layers'],
         'setari'=>['Setări','settings'],
     ];
+    protected const SECTION = '';
+    protected const VIEW = '';
     #[Locked] public string $section;
-    public string $year;
-    public string $month;
-    public function mount(string $section): void {
-        abort_unless(isset(self::SECTIONS[$section]),404);
-        $this->section=$section;
-        $this->year=(string)session('period.year',now()->year);
-        $this->month=(string)session('period.month','all');
+
+    public function mount(): void { $this->section=static::SECTION; }
+    #[On('period-changed')]
+    public function refreshPeriod(): void {}
+    protected function period(): Period { return app(PeriodStore::class)->current(); }
+    protected function pageData(): array { return []; }
+    public function render() {
+        return view(static::VIEW, ['period'=>$this->period(), ...$this->pageData()])
+            ->layout('layouts.app',['section'=>$this->section]);
     }
-    public function updatedYear(): void {
-        $this->validateOnly('year',['year'=>'required|integer|min:2000|max:2100']);
-        session(['period.year'=>$this->year]);
-    }
-    public function updatedMonth(): void {
-        $this->validateOnly('month',['month'=>'required|in:all,1,2,3,4,5,6,7,8,9,10,11,12']);
-        session(['period.month'=>$this->month]);
-    }
-    public function render() { return view('livewire.workspace')->layout('layouts.app'); }
 }
