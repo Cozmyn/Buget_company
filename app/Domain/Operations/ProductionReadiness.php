@@ -21,6 +21,9 @@ final class ProductionReadiness
         $root=realpath((string)config('filesystems.disks.private_documents.root'));
         $public=realpath(public_path());
         $add('Disc documente în afara public/',is_string($root)&&is_string($public)&&$root!==$public&&!str_starts_with($root,$public.DIRECTORY_SEPARATOR));
+        $appRoot=realpath(base_path());
+        $add('Codul aplicației în afara document root',is_string($appRoot)&&is_string($public)&&$appRoot!==$public&&!str_starts_with($appRoot,$public.DIRECTORY_SEPARATOR));
+        $add('Document root cu index.php și .htaccess',is_file(public_path('index.php'))&&is_file(public_path('.htaccess')));
         $linked=realpath(public_path('storage'));
         $add('Fără symlink public către documente private',!$linked||!$root||($root!==$linked&&!str_starts_with($root,$linked.DIRECTORY_SEPARATOR)&&!str_starts_with($linked,$root.DIRECTORY_SEPARATOR)));
         $manifest=public_path('build/manifest.json');$assets=is_file($manifest)?json_decode(file_get_contents($manifest),true):null;

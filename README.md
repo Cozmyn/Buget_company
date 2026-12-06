@@ -34,3 +34,5 @@ Testele dev și browser se rulează într-un mediu de test, nu pe date de produc
 - [Reguli venituri și stornări](docs/reguli-venituri.md)
 - [Instalare cPanel](docs/instalare-cpanel.md)
 - [Backup, SMTP, resurse, recuperare](docs/operare-cpanel.md)
+
+Dacă cPanel impune directorul public_html, folosește scriptul `php scripts/install-cpanel-public.php` după extragerea aplicației în `$HOME/apps/buget` și crearea subdomeniului cu document root `$HOME/public_html/buget`. Vezi ghidul de instalare.

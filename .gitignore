@@ -24,3 +24,5 @@
 !/storage/framework/sessions/.gitignore
 /storage/framework/views/*
 !/storage/framework/views/.gitignore
+
+/bootstrap/public-path.php
